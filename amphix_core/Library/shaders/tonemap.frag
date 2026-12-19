@@ -186,13 +186,9 @@ void main(void)
     float exposure = clamp(texelFetch(texExposure, ivec2(0,0), 0).r, 0.0, 0.0004);
     //Tone mapping
     vec3 color = texture(texSource, texcoord).rgb; 
-    color = accurateLinearToSRGB(exposure * exposureComp * color); //Gamma correction
-    float lum = dot(color, RGB_TO_LUM); //FXAA
-    color = ACESFitted(color); //Filmic tonemapping
-    //Saturation bump-up
-    vec3 hsv = rgbToHsv(color);
-    hsv.y = clamp(hsv.y*1.1, 0.0, 1.0);
-    color = hsvToRgb(hsv);
+    color = ACESFitted(exposure * exposureComp * color); //Filmic tonemapping (expects linear input)
+    color = accurateLinearToSRGB(color); //Gamma correction (display encoding)
+    float lum = dot(color, RGB_TO_LUM); //FXAA (perceptual luma)
     //Final output
     fragColor = vec4(color, lum);
 }

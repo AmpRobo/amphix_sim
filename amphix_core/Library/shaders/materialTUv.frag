@@ -64,7 +64,7 @@ void main()
 	if(enableAlbedoTex)
 	{
 		vec4 texColor = texture(texAlbedo, texCoord);
-		absorption = vec4(clamp(1.0 - mix(color.rgb, texColor.rgb, color.a), 1.0, 0.001), 1.0);
+		absorption = vec4(clamp(1.0 - color.rgb * texColor.rgb, 1.0, 0.001), 1.0); //Look color tints the texture
 	}
 	if(enableNormalTex)
 	{

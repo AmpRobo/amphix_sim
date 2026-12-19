@@ -618,6 +618,14 @@ void OpenGLPipeline::Render(SimulationManager* sim)
                     {  
                         content_->SetDrawingMode(DrawingMode::UNDERWATER);
                         DrawObjects();
+
+                        //Ambient occlusion (before the water background, so it only affects objects)
+                        if(rSettings_.ao > RenderQuality::DISABLED)
+                        {
+                            camera->DrawAO(1.0f);
+                            camera->SetRenderBuffers(0, true, false); //Restore color + normal outputs
+                        }
+
                         glOcean->DrawBackground(camera);
                         glOcean->DrawBacksurface(camera);
                         //camera->GenerateBloom();
@@ -679,7 +687,11 @@ void OpenGLPipeline::Render(SimulationManager* sim)
                         content_->SetDrawingMode(DrawingMode::FULL);
                         DrawObjects();
                         DrawLights();
-                    
+
+                        //Ambient occlusion (before the sky, as in the no-ocean path)
+                        if(rSettings_.ao > RenderQuality::DISABLED)
+                            camera->DrawAO(1.0f);
+
                         //Render sky (left for the end to only fill empty spaces)
                         atm->GetOpenGlAtmosphere()->DrawSkyAndSun(camera);    
 

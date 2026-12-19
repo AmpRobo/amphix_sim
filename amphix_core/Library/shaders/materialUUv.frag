@@ -83,7 +83,7 @@ void main()
 	if(enableAlbedoTex)
 	{
 		vec4 texColor = texture(texAlbedo, texCoord);
-		albedo = vec4(mix(color.rgb, texColor.rgb, color.a), texColor.a);
+		albedo = vec4(color.rgb * texColor.rgb, texColor.a); //Look color tints the texture
 	}
 	if(enableNormalTex)
 	{

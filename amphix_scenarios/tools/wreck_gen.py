@@ -952,6 +952,8 @@ def tex_sand():
     img = mix(img, (0.36, 0.33, 0.28), 0.85 * dots((S, S), 9000, (1.2, 4.0), 'sand_pebbles'))
     img = mix(img, (0.88, 0.85, 0.78), 0.85 * dots((S, S), 6000, (1.5, 6.0), 'sand_shells', aspect=(0.3, 0.7)))
     img = mix(img, (0.20, 0.18, 0.14), 0.7 * dots((S, S), 12000, (0.6, 1.6), 'sand_detritus'))
+    # Wet seabed sand: scale to a mean linear albedo of ~0.18 (dry-sand tones above give ~0.29)
+    img *= 0.80
     save_jpg(grain(img, 'sand', 0.10), 'sand.jpg')
 
 
