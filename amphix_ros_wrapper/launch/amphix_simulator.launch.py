@@ -10,6 +10,7 @@ def generate_launch_description():
     window_res_x = LaunchConfiguration('window_res_x')
     window_res_y = LaunchConfiguration('window_res_y')
     rendering_quality = LaunchConfiguration('rendering_quality')
+    max_frame_rate = LaunchConfiguration('max_frame_rate')
        
     simulation_data_arg = DeclareLaunchArgument(
         'simulation_data',
@@ -41,12 +42,18 @@ def generate_launch_description():
         default_value = 'high'
     )
 
+    max_frame_rate_arg = DeclareLaunchArgument(
+        'max_frame_rate',
+        default_value = '30.0',
+        description = 'Upper limit of the rendering frame rate [Hz] (0 = unlimited)'
+    )
+
     amphix_simulator_node = Node(
             package='amphix_ros_wrapper',
             executable='amphix_simulator',
             namespace='amphix_ros_wrapper',
             name='amphix_simulator',
-            arguments=[simulation_data, scenario_desc, simulation_rate, window_res_x, window_res_y, rendering_quality],
+            arguments=[simulation_data, scenario_desc, simulation_rate, window_res_x, window_res_y, rendering_quality, max_frame_rate],
             output='screen',
             #prefix=['xterm -e gdb -ex run --args']
     )
@@ -58,5 +65,6 @@ def generate_launch_description():
         window_res_x_arg,
         window_res_y_arg,
         rendering_quality_arg,
+        max_frame_rate_arg,
         amphix_simulator_node
     ])

@@ -134,7 +134,10 @@ void SimulationApp::Loop()
 {
     startTime_ = GetTimeInMicroseconds();
     while(state_ != SimulationState::FINISHED)
+    {
         LoopInternal();
+        WaitForNextFrame();
+    }
 }
 
 void SimulationApp::StartSimulation()

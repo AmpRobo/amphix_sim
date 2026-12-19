@@ -26,6 +26,7 @@
 #pragma once
 
 #include "core/SimulationApp.h"
+#include <chrono>
 #include <SDL2/SDL.h>
 #include "graphics/OpenGLDataStructs.h"
 #include "graphics/OpenGLConsole.h"
@@ -191,6 +192,7 @@ namespace amphix
     protected:
         void Init();
         void LoopInternal();
+        void WaitForNextFrame();
         void CleanUp();
         
         virtual void InitializeGUI();
@@ -226,11 +228,14 @@ namespace amphix
         double drawingTime_;
         double maxDrawingTime_;
         double fps_;
+        int fpsFrameCount_;
+        uint64_t fpsWindowStart_;
         int maxCounter_;
         int windowW_;
         int windowH_;
         RenderSettings rSettings_;
         HelperSettings hSettings_;
+        std::chrono::steady_clock::time_point nextFrameTime_;
         std::array<GLuint, 2> timeQuery_;
         GLint timeQueryPingpong_;
         

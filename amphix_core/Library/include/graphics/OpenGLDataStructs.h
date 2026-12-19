@@ -41,6 +41,7 @@
 #define MIN_INTENSITY_THRESHOLD 1.0f //Minimum light intensity to be considered [cd]
 #define STD_NEAR_PLANE_DISTANCE 0.02f //Standard near plane distance of the cameras
 #define STD_FAR_PLANE_DISTANCE 100000.f //Standard far plane distance of the cameras
+#define STD_CAMERA_RATE 10.0 //Standard update rate of the cameras when not specified [Hz]
 #define STD_OCEAN_PARTICLES_COUNT 5000 //Standard number of ocean particles
 #define STD_OCEAN_PARTICLES_RADIUS 3.0 //Standard size of ocean particles system
 
@@ -568,6 +569,7 @@ namespace amphix
         RenderQuality aa;
         RenderQuality ssr;
         bool verticalSync;
+        GLfloat maxFrameRate; //!< Upper limit of the rendering frame rate [Hz] (<= 0 means unlimited)
         
         //! A constructor.
         RenderSettings()
@@ -581,6 +583,7 @@ namespace amphix
             aa = RenderQuality::MEDIUM;
             ssr = RenderQuality::MEDIUM;
             verticalSync = false;
+            maxFrameRate = 30.f;
         }
     };
     

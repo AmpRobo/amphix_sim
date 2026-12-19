@@ -76,6 +76,8 @@ GraphicalSimulationApp::GraphicalSimulationApp(std::string_view title, std::stri
     timeQueryPingpong_ = 0;
     drawingTime_ = 0.0;
     fps_ = 0.0;
+    fpsFrameCount_ = 0;
+    fpsWindowStart_ = 0;
     maxDrawingTime_ = 0.0;
     maxCounter_ = 0;
     rSettings_ = r;
@@ -596,12 +598,36 @@ void GraphicalSimulationApp::LoopInternal()
     }
     mouseWasDown_.type = SDL_LASTEVENT;
 
-    // Update FPS
-    uint64_t elapsedTime = GetTimeInMicroseconds() - startTime_;
-    startTime_ = GetTimeInMicroseconds();
-    double dt = std::min(elapsedTime/1000000.0 + 1e-6, 1.0); //in s, secure against large values at the beginning
-	constexpr double f = 1.0/60.0;
-	fps_ = f*(1.0/dt) + (1.0-f)*fps_;
+    // Update FPS: count frames rendered in a fixed time window
+    // (averaging the instantaneous 1/dt overestimates the frame rate when frame times are uneven)
+    uint64_t now = GetTimeInMicroseconds();
+    if(fpsWindowStart_ == 0)
+        fpsWindowStart_ = now;
+    ++fpsFrameCount_;
+    uint64_t window = now - fpsWindowStart_;
+    if(window >= 500000) // 0.5 s
+    {
+        fps_ = fpsFrameCount_ * 1000000.0 / window;
+        fpsFrameCount_ = 0;
+        fpsWindowStart_ = now;
+    }
+}
+
+void GraphicalSimulationApp::WaitForNextFrame()
+{
+    if(rSettings_.maxFrameRate <= 0.f)
+        return;
+
+    using clock = std::chrono::steady_clock;
+    const auto period = std::chrono::duration_cast<clock::duration>(
+        std::chrono::duration<double>(1.0/rSettings_.maxFrameRate));
+    const auto now = clock::now();
+
+    if(nextFrameTime_ + period < now) // Too far behind (or first frame) -> resynchronize instead of catching up
+        nextFrameTime_ = now;
+    else
+        std::this_thread::sleep_until(nextFrameTime_);
+    nextFrameTime_ += period;
 }
 
 void GraphicalSimulationApp::RenderLoop()

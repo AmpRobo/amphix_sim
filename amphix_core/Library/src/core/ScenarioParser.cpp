@@ -2739,9 +2739,16 @@ std::unique_ptr<Sensor, SensorDeleter> ScenarioParser::ParseSensor(XMLElement* e
         log.Print(MessageType::ERROR, "Type of sensor '%s' missing!", sensorName.c_str());
         return {nullptr, nullptr};
     }
-    if(element->QueryAttribute("rate", &rate) != XML_SUCCESS)
-        rate = Scalar(-1);
     std::string typeStr(type);
+    if(element->QueryAttribute("rate", &rate) != XML_SUCCESS)
+    {
+        // Image cameras default to a fixed publishing rate instead of rendering on every frame
+        if(typeStr == "camera" || typeStr == "depth_camera" || typeStr == "thermal_camera"
+           || typeStr == "optical_flow" || typeStr == "segmentation")
+            rate = STD_CAMERA_RATE;
+        else
+            rate = Scalar(-1);
+    }
 
     //---- Specific ----
     if (typeStr == "plugin")

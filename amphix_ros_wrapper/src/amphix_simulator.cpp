@@ -50,7 +50,12 @@ public:
             RCLCPP_FATAL(get_logger(), "Scenario failed to load, shutting down.");
             return;
         }
-        tickTimer_ = this->create_wall_timer(16667us, std::bind(&amphix::ROS2GraphicalSimulationApp::Tick, app_.get()));
+        // The render loop is driven by a ROS timer (instead of blocking in the app's own limiter),
+        // so its period sets the frame rate limit; unlimited still yields to the executor every 1 ms.
+        auto tickPeriod = s.maxFrameRate > 0.f
+            ? std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::duration<double>(1.0/s.maxFrameRate))
+            : std::chrono::nanoseconds(1ms);
+        tickTimer_ = this->create_wall_timer(tickPeriod, std::bind(&amphix::ROS2GraphicalSimulationApp::Tick, app_.get()));
     };
 
     void Shutdown()
@@ -121,6 +126,10 @@ int main(int argc, char **argv)
     }
     // Disable vertical sync to allow for higher frame rates
     s.verticalSync = false;
+
+    // Optional frame rate limit [Hz] (<= 0 means unlimited)
+    if(argc > 7)
+        s.maxFrameRate = atof(argv[7]);
 
     // Initialize GUI settings
     amphix::HelperSettings h;

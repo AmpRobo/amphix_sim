@@ -13,7 +13,7 @@ It provides:
 Usage:
 
 ```bash
-ros2 run amphix_ros_wrapper amphix_simulator <data_path> <scenario_file> <rate> <window_res_x> <window_res_y> <rendering_quality>
+ros2 run amphix_ros_wrapper amphix_simulator <data_path> <scenario_file> <rate> <window_res_x> <window_res_y> <rendering_quality> [max_frame_rate]
 ```
 
 Build instructions are in the [repository README](../README.md). Scenario syntax and node details are in [`docs/parser.rst`](../docs/parser.rst) and [`docs/running.rst`](../docs/running.rst).

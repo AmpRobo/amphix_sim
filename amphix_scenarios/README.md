@@ -22,7 +22,7 @@ Example AmphiX scenarios with their meshes and textures, taken from [bvibhav/sto
 ros2 launch amphix_scenarios scenario.launch.py scenario:=bluerov2_tank.scn
 ```
 
-Launch arguments: `scenario`, `simulation_rate`, `window_res_x`, `window_res_y`, `rendering_quality`.
+Launch arguments: `scenario`, `simulation_rate`, `window_res_x`, `window_res_y`, `rendering_quality`, `max_frame_rate` (default `30.0`, `0` = unlimited).
 
 Paths in the scenarios are resolved with `$(find amphix_scenarios)`, and mesh paths are relative to `data/`.
 

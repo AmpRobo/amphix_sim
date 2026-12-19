@@ -17,6 +17,7 @@ def generate_launch_description():
     window_res_x_arg = DeclareLaunchArgument('window_res_x', default_value='1280')
     window_res_y_arg = DeclareLaunchArgument('window_res_y', default_value='720')
     rendering_quality_arg = DeclareLaunchArgument('rendering_quality', default_value='high')
+    max_frame_rate_arg = DeclareLaunchArgument('max_frame_rate', default_value='30.0')
 
     simulator = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(PathJoinSubstitution([
@@ -29,6 +30,7 @@ def generate_launch_description():
             'window_res_x': LaunchConfiguration('window_res_x'),
             'window_res_y': LaunchConfiguration('window_res_y'),
             'rendering_quality': LaunchConfiguration('rendering_quality'),
+            'max_frame_rate': LaunchConfiguration('max_frame_rate'),
         }.items()
     )
 
@@ -38,5 +40,6 @@ def generate_launch_description():
         window_res_x_arg,
         window_res_y_arg,
         rendering_quality_arg,
+        max_frame_rate_arg,
         simulator,
     ])

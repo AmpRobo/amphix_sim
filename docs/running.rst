@@ -9,7 +9,7 @@ To run the standard simulator you have to execute the ``amphix_simulator`` node,
 
 .. code-block:: console
 
-    $ ros2 run amphix_ros_wrapper amphix_simulator <data_path> <description_path> <rate> <window_res_x> <window_res_y> <rendering_quality>
+    $ ros2 run amphix_ros_wrapper amphix_simulator <data_path> <description_path> <rate> <window_res_x> <window_res_y> <rendering_quality> [max_frame_rate]
 
 where:
 
@@ -18,6 +18,7 @@ where:
 * rate - the sampling rate of the simulation [Hz]
 * widnow_res - the resolution of the main simulator window [px]
 * rendering_quality - the quality of the rendering: low, medium or high.
+* max_frame_rate - (optional) the upper limit of the rendering frame rate [Hz], default 30; 0 means unlimited.
 
 Another option is to include the provided ``launch/amphix_simulator.launch.py`` file in your own launch file. It is necessary to override the default arguments. See an example below:
 

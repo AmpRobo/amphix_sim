@@ -127,6 +127,7 @@ namespace amphix
 
         virtual void Init();
         virtual void LoopInternal() = 0;
+        virtual void WaitForNextFrame() {}
         virtual void CleanUp();
         virtual void Quit();
         
