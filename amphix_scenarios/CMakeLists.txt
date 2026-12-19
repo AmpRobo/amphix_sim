@@ -2,6 +2,23 @@ cmake_minimum_required(VERSION 3.8)
 project(amphix_scenarios)
 
 find_package(ament_cmake REQUIRED)
+find_package(AmphixCore REQUIRED)
+if(POLICY CMP0144)
+  set(CMAKE_POLICY_DEFAULT_CMP0144 NEW)
+endif()
+find_package(amphix_ros_wrapper REQUIRED)
+find_package(rclcpp REQUIRED)
+
+add_library(asr_sdm_screw_drive MODULE plugins/ScrewDrive.cpp)
+add_library(asr_sdm_trim MODULE plugins/Trim.cpp)
+foreach(plugin asr_sdm_screw_drive asr_sdm_trim)
+  target_compile_features(${plugin} PRIVATE cxx_std_17)
+  target_link_libraries(${plugin} PRIVATE AmphixCore::AmphixCore)
+endforeach()
+target_include_directories(asr_sdm_trim PRIVATE ${amphix_ros_wrapper_INCLUDE_DIRS})
+ament_target_dependencies(asr_sdm_trim PUBLIC rclcpp)
+install(TARGETS asr_sdm_screw_drive asr_sdm_trim LIBRARY DESTINATION lib)
+
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 find_program(XACRO_EXECUTABLE xacro REQUIRED)
 
@@ -107,5 +124,6 @@ install(
   DIRECTORY ${ASR_SDM_GEN}/data ${ASR_SDM_GEN}/scenarios ${WRECK_GEN}/data
   DESTINATION share/${PROJECT_NAME}
 )
+install(PROGRAMS scripts/asr_sdm_gamepad scripts/asr_sdm_head_following DESTINATION lib/${PROJECT_NAME})
 
 ament_package()

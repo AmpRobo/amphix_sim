@@ -26,6 +26,13 @@ import numpy as np
 
 urdf_path, stl_dir, data_dir, out_path = sys.argv[1:5]
 MESH_REL = 'asr_sdm/meshes'  # relative to amphix_scenarios/data
+SCREW_LEAD = 0.012566  # m/rad, measured from the 6-start helix in screw_rotor_left_0.stl
+GROUND_THRUST_GAIN = 40.0  # N per m/s of axial slip against the ground
+GROUND_LATERAL_GAIN = 20.0  # N per m/s of lateral slip; provisional, not measured
+# Effective blade coefficients at zero advance, not measured propeller data.
+WATER_KT = 2.5
+WATER_KQ = 0.60  # includes the helical load: KQ >= abs(lead) * KT / diameter
+PLUGIN_DIR = "$(find amphix_scenarios)/../../lib"
 
 # Head camera rig on base_link (segment 0), placed as the head unit's RealSense D405
 # and LED (data/asr_sdm/cad/head_unit.stp). The head's mounting face is at base_link
@@ -250,13 +257,27 @@ def link_xml(urdf_name, sf_name, tag, indent):
     phy_mesh = f'physical/{stem}.obj'
     phy_path = os.path.join(data_dir, 'meshes', phy_mesh)
     col = L.find('collision')
+    rotor = 'rotor' in urdf_name
+    material = 'ScrewProxy' if rotor else '$(arg material)'
+    hydro = ''
+    if rotor:
+        # Compliance reduces normal impulse spikes as the convex facets roll.
+        # The proxy is not a solid paddle wheel: blade loads come from ScrewDrive.
+        hydro = (f'{indent}\t<contact stiffness="50000" damping="200"/>\n'
+                 f'{indent}\t<hydrodynamics viscous_drag="0 0 0" quadratic_drag="0 0 0"/>\n')
+    elif urdf_name.startswith('screwdrive_segment_'):
+        # Effective housing skin drag including the stationary parts of the
+        # drives. The shaft is local Z, except on the merged base (X).
+        viscous = '0.075 0.1 0.1' if urdf_name == MERGED else '0.1 0.1 0.075'
+        hydro = f'{indent}\t<hydrodynamics viscous_drag="{viscous}"/>\n'
     attrs = ''
     if col is not None:
         cyl = col.find('geometry/cylinder')
         T_col = T_from(col.find('origin'))
         # AmphiX places a robot by the base link's physical-mesh frame, so that frame
         # must equal the link frame: bake any offset into the vertices instead.
-        vol = cylinder_obj(phy_path, float(cyl.get('radius')), float(cyl.get('length')), T_col[2, 3], T_off)
+        vol = cylinder_obj(phy_path, float(cyl.get('radius')), float(cyl.get('length')),
+                           T_col[2, 3], T_off, n=64 if rotor else 24)
         T_phy = np.eye(4)
     else:
         vol = hull_obj(phy_path, os.path.join(data_dir, 'meshes', mesh))
@@ -264,7 +285,7 @@ def link_xml(urdf_name, sf_name, tag, indent):
         attrs += ' collisions="false"'
     # Screw rotors are thin blades; their collision cylinder would hugely overstate
     # displaced volume, so they get no buoyancy.
-    buoyant = 'false' if 'rotor' in urdf_name else 'true'
+    buoyant = 'false' if rotor else 'true'
     VOLUMES[urdf_name] = (mass, vol if buoyant == 'true' else 0.0)
     i = indent
     return (f'{i}<{tag} name="{sf_name}" type="model" physics="submerged" buoyant="{buoyant}"{attrs}>\n'
@@ -276,8 +297,9 @@ def link_xml(urdf_name, sf_name, tag, indent):
             f'{i}\t\t<mesh filename="{MESH_REL}/{mesh}" scale="1.0"/>\n'
             f'{i}\t\t<origin {origin_attr(T_vis)}/>\n'
             f'{i}\t</visual>\n'
-            f'{i}\t<material name="$(arg material)"/>\n'
+            f'{i}\t<material name="{material}"/>\n'
             f'{i}\t<look name="{TEXTURED.get(mesh[:-4], "asr_sdm_gray")}"/>\n'
+            f'{hydro}'
             f'{i}\t<mass value="{fmt(mass)}"/>\n'
             f'{i}\t<inertia xyz="{Ixx:.6e} {Iyy:.6e} {Izz:.6e}"/>\n'
             f'{i}\t<cg {origin_attr(T_cg)}/>\n'
@@ -326,27 +348,52 @@ for j in joints:
     if jtype == 'revolute':
         lim = j.find('limit')
         w(f'\t\t\t<limits min="{lim.get("lower")}" max="{lim.get("upper")}"/>\n')
+        dyn = j.find('dynamics')
+        damping = float(dyn.get('damping', 0.0)) if dyn is not None else 0.0
+        if damping > 0.0:
+            w(f'\t\t\t<damping value="{damping}"/>\n')
         servo_joints.append((name, lim))
     elif jtype == 'continuous':
-        rotor_joints.append((name, j.find('limit')))
+        rotor_joints.append((name, j.find('limit'), child))
     w('\t\t</joint>\n')
 w('\n')
 
-w('\t\t<!-- Body joints (Dynamixel XM430-W350), position-controlled. -->\n')
+w('\t\t<!-- Body joints: direct position control or head-following rate commands. -->\n')
+# Correct the full rate error per solver step. Partial correction lets loaded
+# pitch joints drift when the commanded rate is small but nonzero.
 for name, lim in servo_joints:
-    w(f'\t\t<actuator name="servo_{name}" type="servo">\n'
-      f'\t\t\t<joint name="{name}"/>\n'
-      f'\t\t\t<controller position_gain="1.0" velocity_gain="0.5" max_torque="{lim.get("effort")}" max_velocity="{lim.get("velocity")}"/>\n'
-      f'\t\t\t<initial position="0.0"/>\n'
-      f'\t\t</actuator>\n')
-w('\t\t<!-- Screw rotors, velocity-controlled (send JointState.velocity). -->\n')
-for name, lim in rotor_joints:
     w(f'\t\t<actuator name="servo_{name}" type="servo">\n'
       f'\t\t\t<joint name="{name}"/>\n'
       f'\t\t\t<controller position_gain="1.0" velocity_gain="1.0" max_torque="{lim.get("effort")}" max_velocity="{lim.get("velocity")}"/>\n'
       f'\t\t\t<initial position="0.0"/>\n'
       f'\t\t</actuator>\n')
-w('\n')
+w('\t\t<!-- Screw rotors, velocity-controlled (send JointState.velocity). -->\n')
+# The stock ROS wrapper stops enumerating servos at the first link actuator.
+# A zero position gain lets a stopped rotor brake without rewinding its angle.
+for name, lim, _ in rotor_joints:
+    w(f'\t\t<actuator name="servo_{name}" type="servo">\n'
+      f'\t\t\t<joint name="{name}"/>\n'
+      f'\t\t\t<controller position_gain="0.0" velocity_gain="1.0" max_torque="{lim.get("effort")}" max_velocity="{lim.get("velocity")}"/>\n'
+      f'\t\t\t<initial position="0.0"/>\n'
+      f'\t\t</actuator>\n')
+
+for name, lim, child in rotor_joints:
+    # Local +Z points tailward. Positive left and negative right speeds both drive forward.
+    lead = -SCREW_LEAD if child.startswith('screw_rotor_left_') else SCREW_LEAD
+    diameter = 2 * float(links[child].find('collision/geometry/cylinder').get('radius'))
+    w(f'\t\t<actuator name="drive_{name}" type="plugin" plugin="{PLUGIN_DIR}/libasr_sdm_screw_drive.so">\n'
+      f'\t\t\t<link name="{child}"/>\n'
+      f'\t\t\t<origin xyz="0 0 0" rpy="0 0 0"/>\n'
+      f'\t\t\t<axial_thrust lead="{lead}" ground_gain="{GROUND_THRUST_GAIN}" '
+      f'lateral_gain="{GROUND_LATERAL_GAIN}" water_diameter="{diameter}" '
+      f'water_kt="{WATER_KT}" water_kq="{WATER_KQ}" '
+      f'max_torque="{lim.get("effort")}" material="$(arg material)"/>\n'
+      f'\t\t</actuator>\n')
+w(f'\t\t<actuator name="trim" type="plugin" plugin="{PLUGIN_DIR}/libasr_sdm_trim.so">\n'
+  '\t\t\t<link name="base_link"/>\n'
+  '\t\t\t<origin xyz="0 0 0" rpy="0 0 0"/>\n'
+  '\t\t\t<ros_subscriber ballast_ratio="$(arg vehicle_name).ballast_ratio" cb_height="$(arg vehicle_name).cb_height"/>\n'
+  '\t\t</actuator>\n\n')
 w('\t\t<sensor name="odometry" type="odometry" rate="100.0">\n'
   '\t\t\t<link name="base_link"/>\n'
   '\t\t\t<origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>\n'

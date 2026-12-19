@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Map ROS 2 game controller input to ASR-SDM head velocity or direct joint setpoints."""
+
+from math import isfinite
+import signal
+from threading import Event
+from time import monotonic
+
+import rclpy
+from geometry_msgs.msg import Twist
+from rclpy.clock import Clock, ClockType
+from rclpy.node import Node
+from rclpy.signals import SignalHandlerOptions
+from rclpy.qos import QoSProfile, ReliabilityPolicy
+from sensor_msgs.msg import JointState, Joy
+
+
+MAX_BODY_ANGLE = 1.0  # rad
+MAX_ROTOR_SPEED = 20.0  # rad/s
+INPUT_TIMEOUT = 0.3  # seconds
+
+BODY_JOINTS = [
+    f'asr_sdm/joint_joint_unit_{parts}__{group}'
+    for group in range(3)
+    for parts in ('a__joint_unit_cross', 'cross__joint_unit_b')
+]
+ROTOR_JOINTS = [
+    f'asr_sdm/joint_screwdrive_segment_0__screw_rotor_{side}_0__{segment}'
+    for segment in range(4)
+    for side in ('left', 'right')
+]
+
+
+class GamepadTeleop(Node):
+    def __init__(self):
+        super().__init__('asr_sdm_gamepad')
+        self.following = self.declare_parameter('head_following', False).value
+        if self.following:
+            self.cmd_vel = self.create_publisher(Twist, '/asr_sdm/cmd_vel', 1)
+        else:
+            self.setpoints = self.create_publisher(JointState, '/asr_sdm/servo_setpoints', 10)
+        self.create_subscription(
+            Joy, 'joy', self.on_joy,
+            QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT),
+        )
+        self.last_input: float | None = None
+        self.create_timer(0.05, self.check_timeout, clock=Clock(clock_type=ClockType.STEADY_TIME))
+
+    def on_joy(self, joy: Joy) -> None:
+        if len(joy.axes) < 6:
+            self.neutralize()
+            return
+
+        # SDL order from joy/game_controller_node: LX, LY, RX, RY, L2, R2.
+        yaw, _, _, pitch, left_trigger, right_trigger = joy.axes[:6]
+        if not all(isfinite(value) for value in (yaw, pitch, left_trigger, right_trigger)):
+            self.neutralize()
+            return
+
+        # The driver negates SDL's trigger axes: released is zero, fully pressed is -1.
+        self.last_input = monotonic()
+        self.publish_setpoints(
+            max(-1.0, min(1.0, yaw)),
+            max(-1.0, min(1.0, pitch)),
+            max(0.0, min(1.0, -left_trigger)),
+            max(0.0, min(1.0, -right_trigger)),
+        )
+
+    def check_timeout(self) -> None:
+        if self.last_input is not None and monotonic() - self.last_input >= INPUT_TIMEOUT:
+            self.neutralize()
+
+    def neutralize(self) -> None:
+        if self.last_input is not None:
+            self.last_input = None
+            self.publish_setpoints(0.0, 0.0, 0.0, 0.0)
+
+    def publish_setpoints(self, yaw: float, pitch: float, left: float, right: float) -> None:
+        if self.following:
+            cmd = Twist()
+            cmd.linear.x = 0.25 * (left + right) / 2
+            if cmd.linear.x > 0:
+                cmd.angular.z = 0.35 * yaw
+                cmd.angular.y = -0.35 * pitch  # Stick up raises the nose (+Z up).
+            self.cmd_vel.publish(cmd)
+            return
+
+        # The simulator handles position and velocity in separate JointState messages.
+        stamp = self.get_clock().now().to_msg()
+        body = JointState(name=BODY_JOINTS, position=[yaw * MAX_BODY_ANGLE, pitch * MAX_BODY_ANGLE] * 3)
+        body.header.stamp = stamp
+        rotors = JointState(name=ROTOR_JOINTS, velocity=[left * MAX_ROTOR_SPEED, -right * MAX_ROTOR_SPEED] * 4)
+        rotors.header.stamp = stamp
+        self.setpoints.publish(body)
+        self.setpoints.publish(rotors)
+
+
+def main() -> None:
+    # Finish the current callback before shutting down the ROS context.
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    stop = Event()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: stop.set())
+    node = GamepadTeleop()
+    try:
+        while not stop.is_set():
+            rclpy.spin_once(node, timeout_sec=0.1)
+        node.neutralize()
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()
+
+
+if __name__ == '__main__':
+    main()

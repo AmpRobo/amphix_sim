@@ -25,7 +25,9 @@
 
 #pragma once
 
+#include <atomic>
 #include "rclcpp/rclcpp.hpp"
+#include "rosgraph_msgs/msg/clock.hpp"
 #include "sensor_msgs/msg/image.hpp"
 #include "sensor_msgs/msg/camera_info.hpp"
 #include "tf2_ros/transform_broadcaster.h"
@@ -63,6 +65,8 @@ namespace amphix
     {
     public:
         ROS2Interface(const std::shared_ptr<rclcpp::Node> nh);
+        void PublishClock(Scalar seconds);
+        rclcpp::Time GetSimulationStamp() const;
         void PublishTF(std::unique_ptr<tf2_ros::TransformBroadcaster>& br, const amphix::Transform& T, const rclcpp::Time& t, const std::string &frame_id, const std::string &child_frame_id) const;
         void PublishAccelerometer(rclcpp::PublisherBase::SharedPtr pub, Accelerometer* acc) const;
         void PublishGyroscope(rclcpp::PublisherBase::SharedPtr pub, Gyroscope* gyro) const;
@@ -95,5 +99,8 @@ namespace amphix
 
     private:
         std::shared_ptr<rclcpp::Node> nh_;
+        rclcpp::Publisher<rosgraph_msgs::msg::Clock>::SharedPtr clockPub_;
+        // Vision callbacks read the last completed physics step from the rendering thread.
+        std::atomic<int64_t> simulationTimeNs_{0};
     };
 }

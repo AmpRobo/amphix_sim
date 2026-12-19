@@ -12,11 +12,14 @@ Example AmphiX scenarios with their meshes and textures, taken from [bvibhav/sto
 | `blueboat_sea.scn` | Sonobot surface vehicle at sea |
 | `asr_sdm_test.scn` | asr_sdm screw-drive snake robot on dry ground |
 | `asr_sdm_water.scn` | asr_sdm on a seabed 3 m below the surface |
+| `asr_sdm_shore.scn` | asr_sdm crossing the shoreline (see [Shore crossing](#shore-crossing)) |
 | `asr_sdm_wreck.scn` | asr_sdm next to a fishing-boat wreck 15 m deep, for 3D reconstruction (see [Wreck site](#wreck-site)) |
 
 `bluerov2.scn`, `blueboat.scn`, `sonobot.scn`, `turbine1.scn`, `turbine2.scn` and `asr_sdm.scn` are vehicle and object definitions included by the scenes above; they cannot be launched on their own.
 
 ## Usage
+
+The six BlueROV2-derived examples require external OBJ files such as `data/wavetank.obj` and `data/bluerov2/bluerov2_phy.obj`. Supply the missing meshes before building, or use the [ASR-SDM scenes](#asr_sdm).
 
 ```bash
 ros2 launch amphix_scenarios scenario.launch.py scenario:=bluerov2_tank.scn
@@ -29,13 +32,13 @@ Paths in the scenarios are resolved with `$(find amphix_scenarios)`, and mesh pa
 ## Changes from the original
 
 - `stonefish_bluerov2` package references were renamed to `amphix_scenarios`.
-- The original launch files and the ArduSub SITL bridge (`ardusim_patch.py`) were not included; `scenario.launch.py` starts the AmphiX simulator only.
+- The original launch files and the ArduSub SITL bridge (`ardusim_patch.py`) were not included; `scenario.launch.py` starts only the simulator by default.
 - Ported from the Stonefish v1.3 syntax to AmphiX (Stonefish 1.6):
   - Thrusters: `<specs thrust_coeff torque_coeff max_rpm inverted>` became `<specs max_setpoint inverted_setpoint normalized_setpoint>` with `max_setpoint` in rad/s, plus `<rotor_dynamics type="zero_order"/>` and a `fluid_dynamics` thrust model using the original coefficients. Setpoints stay normalized to [-1, 1].
   - The `ins` sensor in `bluerov2.scn` is commented out, because the 1.6 parser has no INS sensor. The `/bluerov2/INS` topic is no longer published.
   - `mtllib`/`usemtl` lines that pointed to missing `.mtl` files were commented out in 7 OBJ files under `data/`, because the 1.6 OBJ loader aborts on a missing material library.
 
-All six top-level scenes load and run in `amphix_simulator`. The `*_nogpu` simulator cannot load them, because they contain cameras.
+With the required meshes, the six BlueROV2-derived scenes run in `amphix_simulator`. The `*_nogpu` simulator cannot load them, because they contain cameras.
 
 ## asr_sdm
 
@@ -45,10 +48,10 @@ All visual meshes come from CAD. Each `data/asr_sdm/cad/<stem>.stp` (Inventor ex
 
 - 4 segments, 6 body joints and 8 screw rotors, with the URDF's masses, inertias, joint limits, efforts and velocities.
 - The head unit (`head_unit` link, v400 `head_unit.stp`: a sealed cabin with a RealSense D405 and an LED at the front) is fixed to the front face of segment 0 by `screwdrive_segment_0_to_head_unit`, its axis on the body axis and its LED above the camera. Its mass, 0.20 kg, is an estimate (CAD volumes of the cabin and covers at 1.2 g/cm³, plus about 60 g for the D405 and some for the electronics): replace it with the measured value in `asr_sdm.urdf.xacro`. Its collision cylinder (r 0.029 m, 0.0968 m long) also gives it ~0.26 kg of buoyancy.
-- Mass properties in the copied URDF were replaced (2026-12-09): 1.7 kg per segment (body + 2 rotors, split by cylinder volume) and 0.5 kg per joint group (A + cross + B, split 0.105:0.020:0.105), 8.3 kg in total; with the head unit (added 2026-12-19) 8.5 kg. Inertias are those of solid uniform cylinders of each part's size; centres of mass are the original CAD values. `asr_sdm_robo` itself still has the old values.
-- Command the joints with `sensor_msgs/JointState` on `/asr_sdm/servo_setpoints`: `position` for body joints, `velocity` for rotors. Joint names carry the robot prefix, e.g. `asr_sdm/joint_joint_unit_a__joint_unit_cross__0`. Joint states are published on `/asr_sdm/joint_states`; odometry and IMU on `/asr_sdm/odometry` and `/asr_sdm/imu`.
-- Screw propulsion is not modelled: spinning rotors only interact with the ground through contact friction.
-- In water it is stable since a fix to multibody link velocities in `amphix_core` (2026-12-10; before it, moving joints made the robot diverge). It sinks and rests on the seabed (8.5 kg mass, ~3.19 kg displaced seawater with the head unit); with joints swinging ±0.8 rad and all rotors at full speed it crawled along the seabed at roughly 0.1 m/s (measured before the head unit was added). `asr_sdm_water.scn` starts it 2.5 m deep, above a seabed at 3 m; `asr_sdm_test.scn` has no ocean.
+- Mass properties in the copied URDF were replaced (2026-12-09): 1.7 kg per segment (body + 2 rotors, split by cylinder volume) and 0.5 kg per joint group (A + cross + B, split 0.105:0.020:0.105), 8.3 kg in total; with the head unit (added 2026-12-19) 8.5 kg. Inertias are those of solid uniform cylinders of each part's size; the housing centres of mass are offset 10 mm below the shaft. `asr_sdm_robo` itself still has the old values.
+- Command the joints with `sensor_msgs/JointState` on `/asr_sdm/servo_setpoints`: `position` or `velocity` for body joints, `velocity` for rotors. Joint names carry the robot prefix, e.g. `asr_sdm/joint_joint_unit_a__joint_unit_cross__0`. Joint states are published on `/asr_sdm/joint_states`; odometry and IMU on `/asr_sdm/odometry` and `/asr_sdm/imu`.
+- The [ScrewDrive plugin](plugins/README.md#screwdrive) models ground traction and water thrust from measured rotor motion. See [dynamics and trim](DYNAMICS.md) and [ROS 2 topics](../amphix_ros_wrapper/TOPICS.md).
+- In water it is stable since a fix to multibody link velocities in `amphix_core` (2026-12-10; before it, moving joints made the robot diverge). Without trim it sinks and rests on the seabed (8.5 kg mass, ~3.19 kg displaced seawater with the head unit). `asr_sdm_water.scn` starts it 2.5 m deep, above a seabed at 3 m; `asr_sdm_test.scn` has no ocean.
 - The body servos are limited to 4 N·m (XM430-W350). With the current masses that is not enough to lift the rear of the body, so joints that bend against gravity stop short of their setpoint.
 - The head carries an RGB camera, a depth camera and a light (see [Head camera](#head-camera)), so the asr_sdm scenes no longer load in `amphix_simulator_nogpu`, which supports neither cameras nor lights.
 
@@ -64,6 +67,44 @@ ros2 launch amphix_scenarios scenario.launch.py scenario:=asr_sdm_water.scn
 ros2 launch amphix_scenarios scenario.launch.py scenario:=asr_sdm_wreck.scn
 ```
 
+With `ballast_ratio:=auto`, only water and wreck with head following use neutral buoyancy. Otherwise native buoyancy applies. See [trim overrides](DYNAMICS.md#underwater-trim) and [currents](DYNAMICS.md#environment-and-currents).
+
+### Head following
+
+Launch with `head_following:=true` and send [head velocity](../amphix_ros_wrapper/TOPICS.md#head-velocity) from a terminal, planner or gamepad. The [controller](scripts/asr_sdm_head_following) adapts `FrontUnitFollowingController3D` from `asr_sdm_head_following_control`, without offline pose integration or trajectory MPC. It commands motor rates, not robot poses.
+
+1. Propagate desired and measured motion from head to tail using odometry and joint feedback. Joint pairs are modelled at their midpoints: 0.235 m behind the head origin, then 0.301 m apart.
+2. Solve for yaw and pitch rates by damped least squares to minimise transverse speed at the next segment midpoint. Commands are limited to ±2 rad/s and ±1 rad.
+3. Divide each segment's target axial speed plus half its speed error by the screw lead. Drive the rotors in opposite directions; a bounded common offset counters roll and roll rate without reversing either rotor.
+
+Straight commands hold the initial horizontal line using heading and cross-track error with a 0.65 m lookahead. Stopping, timing out, turning or pitching clears the line. Without pitch input, the chain can straighten on a ramp. On a supported body, pitch input may cause roll instead of a depth change. This is not waypoint or depth control.
+
+### Gamepad control
+
+Run `ros2 run joy joy_enumerate_devices` and select `gamepad_device_id:=<index>` if needed. If `joy` is missing, install `ros-jazzy-joy`. The [SDL mapping](https://github.com/ros-drivers/joystick_drivers/blob/ros2/joy/README.md) depends on the [controller mode](../README.md#scenario-launch-arguments):
+
+| Input | Head following + gamepad | Direct gamepad |
+|---|---|---|
+| L2 / R2 (LT / RT) | Average depression sets forward speed; one full trigger gives half speed. Hold a trigger to steer. | Left / right rotors independently, 0–20 rad/s in opposite directions |
+| Left stick horizontal | Turn left / right | Bend all three yaw joints up to ±1 rad |
+| Right stick vertical | Nose up / down | Bend all three pitch joints up to ±1 rad |
+| Both triggers released | Brake and hold the bend | Stop both sides; sticks still set angles |
+| Invalid input or 0.3 s without messages | Send zero `Twist` | Stop and recenter |
+
+Direct mode has no steering feedback. Example:
+
+```bash
+ros2 launch amphix_scenarios scenario.launch.py scenario:=asr_sdm_test.scn gamepad:=true
+```
+
+### Shore crossing
+
+```bash
+ros2 launch amphix_scenarios scenario.launch.py scenario:=asr_sdm_shore.scn head_following:=true
+```
+
+In a second [sourced terminal](../README.md#running-the-simulator), send the [straight command](../amphix_ros_wrapper/TOPICS.md#head-velocity) at 0.20 m/s. The robot crosses the waterline near x = 0.66 and 5.34 m in one continuous scene. Add `ballast_ratio:=0.98 cb_height:=0.005` for positive buoyancy and passive righting.
+
 ### Joints
 
 Segments are numbered 0–3 from head to tail; segment 0 is fixed to `base_link`, head facing +X. Each segment has a body and two screw rotors (`continuous` joints about the segment's local z axis). Between consecutive segments sits a joint group A → Cross → B: A is fixed to the front segment, A→Cross and Cross→B are two servo-driven `revolute` joints with orthogonal axes (a universal joint), and B is fixed to the rear segment.
@@ -72,12 +113,12 @@ Segments are numbered 0–3 from head to tail; segment 0 is fixed to `base_link`
 
 | Index | Joint (after the `asr_sdm/` prefix) | Meaning | Control |
 |---|---|---|---|
-| 0 | `joint_joint_unit_a__joint_unit_cross__0` | Segment 0–1, servo 1 (A→Cross) | position |
-| 1 | `joint_joint_unit_cross__joint_unit_b__0` | Segment 0–1, servo 2 (Cross→B) | position |
-| 2 | `joint_joint_unit_a__joint_unit_cross__1` | Segment 1–2, servo 1 | position |
-| 3 | `joint_joint_unit_cross__joint_unit_b__1` | Segment 1–2, servo 2 | position |
-| 4 | `joint_joint_unit_a__joint_unit_cross__2` | Segment 2–3, servo 1 | position |
-| 5 | `joint_joint_unit_cross__joint_unit_b__2` | Segment 2–3, servo 2 | position |
+| 0 | `joint_joint_unit_a__joint_unit_cross__0` | Segment 0–1, servo 1 (A→Cross) | position or velocity |
+| 1 | `joint_joint_unit_cross__joint_unit_b__0` | Segment 0–1, servo 2 (Cross→B) | position or velocity |
+| 2 | `joint_joint_unit_a__joint_unit_cross__1` | Segment 1–2, servo 1 | position or velocity |
+| 3 | `joint_joint_unit_cross__joint_unit_b__1` | Segment 1–2, servo 2 | position or velocity |
+| 4 | `joint_joint_unit_a__joint_unit_cross__2` | Segment 2–3, servo 1 | position or velocity |
+| 5 | `joint_joint_unit_cross__joint_unit_b__2` | Segment 2–3, servo 2 | position or velocity |
 | 6 | `joint_screwdrive_segment_0__screw_rotor_left_0__0` | Segment 0 (head), left rotor | velocity |
 | 7 | `joint_screwdrive_segment_0__screw_rotor_right_0__0` | Segment 0 (head), right rotor | velocity |
 | 8 | `joint_screwdrive_segment_0__screw_rotor_left_0__1` | Segment 1, left rotor | velocity |
@@ -92,7 +133,7 @@ The trailing `__N` is the segment (or joint group) index; the `segment_0`/`_0` i
 | Joints | Limits |
 |---|---|
 | Body servos (0–5), XM430-W350 | ±1 rad, 4 N·m, 4.82 rad/s |
-| Screw rotors (6–13) | 20.94 rad/s (200 rpm), 0.1 N·m — placeholder values, no motor model yet |
+| Screw rotors (6–13) | 20.94 rad/s (200 rpm), 0.1 N·m — provisional servo limits, not a measured motor curve |
 
 Match joints by `name`, not by index: the order changes if the generator emits actuators in a different order. Which servo of a group is pitch and which is yaw depends on the `origin rpy` of the two revolute joints in the URDF and is not stated here.
 
@@ -128,7 +169,7 @@ Match joints by `name`, not by index: the order changes if the generator emits a
 - Clutter: a fallen mast with its crosstree lying off the port side, a boom from the deck to the seabed, tyre fenders on the starboard side, oil drums, planks, fish crates, rocks and net floats.
 - Textures are non-repeating on the hull, deck and wheelhouse (about 3 mm per pixel). On the seabed, rocks and debris they tile every 2–4 m. The hull has plate seams, rust, marine growth, barnacles and painted names: "SD-27" on the bows, "KAIYO MARU" on the transom.
 - The robot starts at NED (1.6, 4.6), off the starboard side, facing west towards the breach about 2–3 m away.
-- Water: `jerlov="0.2"`, no current, marine snow on (`<particles enabled="true"/>`, as in `asr_sdm_water.scn`). The flecks follow the robot (about 5000 in a 3 m radius) and show only in the RGB image. The depth image and the ground truth do not contain them, so they act as noise for photometric reconstruction. Set `enabled="false"` for clean images.
+- Water: `jerlov="0.2"`, no current, marine snow on (`<particles enabled="true" type="floc" count="2000"/>`). The flecks follow the robot and show only in the RGB image. The depth image and the ground truth do not contain them, so they act as noise for photometric reconstruction. Set `enabled="false"` for clean images.
 
 | File under `data/wreck/` | Content |
 |---|---|

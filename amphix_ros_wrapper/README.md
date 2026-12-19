@@ -10,6 +10,8 @@ It provides:
 - Messages (`msg/`) and services (`srv/`) for sensors and simulator control
 - Launch files `amphix_simulator.launch.py` and `amphix_simulator_nogpu.launch.py`
 
+Both simulators publish simulation time on `/clock`. See [ASR-SDM topics and commands](TOPICS.md).
+
 Usage:
 
 ```bash

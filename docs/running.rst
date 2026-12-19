@@ -2,6 +2,8 @@
 Running
 =======
 
+Both simulator nodes publish elapsed physics time on ``/clock``. Enable ``use_sim_time`` on consumers such as RViz and run one clock source per ROS domain.
+
 Standard graphical simulator
 ============================
 
@@ -16,7 +18,7 @@ where:
 * data_path - the path to the simulation data directory
 * description_path - the path to the scenario description file
 * rate - the sampling rate of the simulation [Hz]
-* widnow_res - the resolution of the main simulator window [px]
+* window_res_x, window_res_y - the resolution of the main simulator window [px]
 * rendering_quality - the quality of the rendering: low, medium or high.
 
 Another option is to include the provided ``launch/amphix_simulator.launch.py`` file in your own launch file. It is necessary to override the default arguments. See an example below:
