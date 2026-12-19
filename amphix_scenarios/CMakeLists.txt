@@ -37,15 +37,32 @@ add_custom_command(
 )
 add_custom_target(asr_sdm_generated ALL DEPENDS ${ASR_SDM_SCN} ${ASR_SDM_STAMP})
 
-# Generated files left in the source tree by a manual run of the script are not installed.
+# Wreck site of asr_sdm_wreck.scn: meshes, textures and ground truth are generated at
+# build time by tools/wreck_gen.py into data/wreck/; they are not kept in the source tree.
+set(WRECK_GEN ${CMAKE_CURRENT_BINARY_DIR}/wreck_gen)
+set(WRECK_STAMP ${WRECK_GEN}/wreck.stamp)
+add_custom_command(
+  OUTPUT ${WRECK_STAMP}
+  COMMAND ${CMAKE_COMMAND} -E rm -rf ${WRECK_GEN}/data
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${WRECK_GEN}/data
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/wreck_gen.py ${WRECK_GEN}/data
+  COMMAND ${CMAKE_COMMAND} -E touch ${WRECK_STAMP}
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/wreck_gen.py
+  COMMENT "Generating the wreck site meshes, textures and ground truth"
+  VERBATIM
+)
+add_custom_target(wreck_generated ALL DEPENDS ${WRECK_STAMP})
+
+# Generated files left in the source tree by a manual run of the scripts are not installed.
 install(
   DIRECTORY launch scenarios data
   DESTINATION share/${PROJECT_NAME}
   REGEX "/scenarios/asr_sdm\\.scn$" EXCLUDE
   REGEX "/data/asr_sdm/meshes/.*\\.obj$" EXCLUDE
+  REGEX "/data/wreck$" EXCLUDE
 )
 install(
-  DIRECTORY ${ASR_SDM_GEN}/data ${ASR_SDM_GEN}/scenarios
+  DIRECTORY ${ASR_SDM_GEN}/data ${ASR_SDM_GEN}/scenarios ${WRECK_GEN}/data
   DESTINATION share/${PROJECT_NAME}
 )
 

@@ -22,6 +22,19 @@ import numpy as np
 urdf_path, stl_dir, data_dir, out_path = sys.argv[1:5]
 MESH_REL = 'asr_sdm/meshes'  # relative to amphix_scenarios/data
 
+# Head camera rig on base_link (segment 0). The front face of the segment is at
+# x = 0.0055 m; the rig sits just ahead of it on the body axis, so the screw rotors
+# (behind the face) stay out of view. The robot rests on its rotors (radius 0.047 m),
+# so the optical centre is ~5 cm above the ground; the rig is tilted up to see more
+# of what is ahead than of the ground right in front of the head.
+CAM_XYZ = (0.010, 0.0, 0.0)
+CAM_TILT_DEG = 15.0         # optical axis pitched up from base_link +X
+CAM_RES = (640, 480)
+CAM_HFOV_DEG = 80.0
+CAM_RATE = 10.0             # Hz, RGB and depth
+DEPTH_RANGE = (0.05, 10.0)  # m
+HEADLIGHT_LM = 20000.0      # luminous flux of the head light (AmphiX calls it illuminance)
+
 
 # ---------- STL (binary) -> OBJ ----------
 def stl_to_obj(src, dst):
@@ -310,9 +323,44 @@ w('\t\t<sensor name="odometry" type="odometry" rate="100.0">\n'
   '\t\t\t<noise angle="0.000001745" angular_velocity="0.00001745"/>\n'
   '\t\t\t<ros_publisher topic="/$(arg vehicle_name)/imu"/>\n'
   '\t\t</sensor>\n\n')
+
+# Head camera rig. AmphiX cameras look along their local +Z with -Y up (the ROS optical
+# frame: x right, y down, z forward), and spot lights shine along +Z. In base_link
+# (+X forward, +Y left, +Z up) that is rpy (-pi/2, 0, -pi/2), here pitched up by the tilt.
+t = math.radians(CAM_TILT_DEG)
+R_cam = rpy_to_R(0.0, -t, 0.0) @ rpy_to_R(-math.pi / 2, 0.0, -math.pi / 2)
+T_cam = np.eye(4)
+T_cam[:3, :3] = R_cam
+T_cam[:3, 3] = CAM_XYZ
+cam_origin = origin_attr(T_cam)
+cam_specs = f'resolution_x="{CAM_RES[0]}" resolution_y="{CAM_RES[1]}" horizontal_fov="{fmt(CAM_HFOV_DEG)}"'
+w(f'\t\t<!-- Head camera rig: RGB camera, a depth camera with the same pose and intrinsics\n'
+  f'\t\t     (registered RGB-D) and a spot light. Pose in base_link: {cam_origin}\n'
+  f'\t\t     (optical frame: x right, y down, z forward; tilted up {fmt(CAM_TILT_DEG)} deg). -->\n'
+  f'\t\t<sensor name="camera" type="camera" rate="{fmt(CAM_RATE)}">\n'
+  f'\t\t\t<link name="base_link"/>\n'
+  f'\t\t\t<origin {cam_origin}/>\n'
+  f'\t\t\t<specs {cam_specs}/>\n'
+  f'\t\t\t<rendering near="0.02" far="100.0"/>\n'
+  f'\t\t\t<ros_publisher topic="/$(arg vehicle_name)/camera" frame_id="$(arg vehicle_name)/camera_optical"/>\n'
+  f'\t\t</sensor>\n\n'
+  f'\t\t<sensor name="depth_camera" type="depth_camera" rate="{fmt(CAM_RATE)}">\n'
+  f'\t\t\t<link name="base_link"/>\n'
+  f'\t\t\t<origin {cam_origin}/>\n'
+  f'\t\t\t<specs {cam_specs} depth_min="{fmt(DEPTH_RANGE[0])}" depth_max="{fmt(DEPTH_RANGE[1])}"/>\n'
+  f'\t\t\t<ros_publisher topic="/$(arg vehicle_name)/depth" frame_id="$(arg vehicle_name)/camera_optical"/>\n'
+  f'\t\t</sensor>\n\n'
+  f'\t\t<light name="headlight">\n'
+  f'\t\t\t<link name="base_link"/>\n'
+  f'\t\t\t<specs illuminance="{fmt(HEADLIGHT_LM)}" radius="0.01" cone_angle="100.0"/>\n'
+  f'\t\t\t<color temperature="5600.0"/>\n'
+  f'\t\t\t<origin {cam_origin}/>\n'
+  f'\t\t</light>\n\n')
 w('\t\t<world_transform xyz="$(arg position)" rpy="$(arg orientation)"/>\n\n')
 w('\t\t<ros_subscriber servos="/$(arg vehicle_name)/servo_setpoints"/>\n')
 w('\t\t<ros_publisher servos="/$(arg vehicle_name)/joint_states"/>\n')
+w('\t\t<!-- TF world_ned -> $(arg vehicle_name)/base_link, for the camera pose. -->\n')
+w('\t\t<ros_base_link_transform publish="true"/>\n')
 w('\t</robot>\n</scenario>\n')
 
 with open(out_path, 'w') as f:

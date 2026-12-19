@@ -1,0 +1,158 @@
+<?xml version="1.0"?>
+<!-- asr_sdm next to a fishing-boat wreck, for 3D reconstruction.
+
+     The wreck site (data/wreck/) is generated at build time by tools/wreck_gen.py: a 12 m
+     steel fishing boat, bow pointing north, lying on a sandy seabed 15 m deep, listed 18 deg
+     to port and half buried, with a breach in the starboard bilge, a collapsed deck, a
+     broken wheelhouse, a fallen mast and scattered debris. Every mesh is written in the
+     world NED frame, so each static below has an identity transform and the meshes double
+     as the reconstruction ground truth (also merged in data/wreck/ground_truth/).
+
+     The robot starts off the starboard side, facing the breach about 3 m away; its head
+     camera rig publishes /asr_sdm/camera and /asr_sdm/depth. -->
+<scenario>
+	<environment>
+		<ned latitude="56.136459" longitude="-2.706819"/>
+		<ocean>
+			<water density="1025.0" jerlov="0.1"/>
+			<waves height="0.0"/>
+			<!-- Marine snow (white flecks), as in asr_sdm_water.scn. The RGB camera
+			     sees it; the depth camera and the ground truth do not. -->
+			<particles enabled="true"/>
+			<current type="uniform">
+				<velocity xyz="0.0 0.0 0.0"/>
+			</current>
+		</ocean>
+		<atmosphere>
+			<sun azimuth="135.0" elevation="65.0"/>
+		</atmosphere>
+	</environment>
+
+	<materials>
+		<material name="Neutral" density="1000.0" restitution="0.1"/>
+		<material name="Rock" density="3000.0" restitution="0.2"/>
+		<material name="Aluminium" density="2710.0" restitution="0.2"/>
+		<material name="Steel" density="7850.0" restitution="0.2"/>
+		<friction_table>
+			<friction material1="Neutral" material2="Neutral" static="0.5" dynamic="0.2"/>
+			<friction material1="Neutral" material2="Rock" static="0.2" dynamic="0.1"/>
+			<friction material1="Neutral" material2="Aluminium" static="0.1" dynamic="0.02"/>
+			<friction material1="Neutral" material2="Steel" static="0.1" dynamic="0.02"/>
+			<friction material1="Rock" material2="Rock" static="0.9" dynamic="0.7"/>
+			<friction material1="Rock" material2="Aluminium" static="0.6" dynamic="0.4"/>
+			<friction material1="Rock" material2="Steel" static="0.6" dynamic="0.4"/>
+			<friction material1="Aluminium" material2="Aluminium" static="0.8" dynamic="0.5"/>
+			<friction material1="Aluminium" material2="Steel" static="0.6" dynamic="0.4"/>
+			<friction material1="Steel" material2="Steel" static="0.8" dynamic="0.5"/>
+		</friction_table>
+	</materials>
+
+	<looks>
+		<look name="wreck_sand" gray="1.0" roughness="0.95" texture="wreck/textures/sand.jpg"/>
+		<look name="wreck_hull" gray="1.0" roughness="0.7" metalness="0.2" texture="wreck/textures/hull.jpg"/>
+		<look name="wreck_paint" gray="1.0" roughness="0.75" metalness="0.1" texture="wreck/textures/paint.jpg"/>
+		<look name="wreck_wood" gray="1.0" roughness="0.9" texture="wreck/textures/wood.jpg"/>
+		<look name="wreck_rust" gray="1.0" roughness="0.8" metalness="0.3" texture="wreck/textures/rust.jpg"/>
+		<look name="wreck_rock" gray="1.0" roughness="0.95" texture="wreck/textures/rock.jpg"/>
+		<look name="wreck_rubber" gray="0.3" roughness="0.95" texture="wreck/textures/rock.jpg"/>
+		<look name="wreck_float" rgb="0.95 0.42 0.08" roughness="0.5"/>
+	</looks>
+
+	<!-- Seabed: 60 x 60 m mesh around the wreck, then an infinite plane 0.55 m lower. -->
+	<static name="Seabed" type="model">
+		<physical>
+			<mesh filename="wreck/meshes/seabed.obj" scale="1.0"/>
+			<origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+		</physical>
+		<material name="Rock"/>
+		<look name="wreck_sand"/>
+		<world_transform rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+	</static>
+
+	<static name="SeabedFar" type="plane">
+		<material name="Rock"/>
+		<look name="wreck_sand" uv_scale="4.0"/>
+		<world_transform rpy="0.0 0.0 0.0" xyz="0.0 0.0 15.55"/>
+	</static>
+
+	<!-- Wreck: hull shell; wheelhouse and transom; deck, planks and crates; steel fittings
+	     and debris; rocks; tyres; net floats. -->
+	<static name="WreckHull" type="model">
+		<physical>
+			<mesh filename="wreck/meshes/hull.obj" scale="1.0"/>
+			<origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+		</physical>
+		<material name="Steel"/>
+		<look name="wreck_hull"/>
+		<world_transform rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+	</static>
+
+	<static name="WreckPaint" type="model">
+		<physical>
+			<mesh filename="wreck/meshes/paint.obj" scale="1.0"/>
+			<origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+		</physical>
+		<material name="Steel"/>
+		<look name="wreck_paint"/>
+		<world_transform rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+	</static>
+
+	<static name="WreckDeck" type="model">
+		<physical>
+			<mesh filename="wreck/meshes/deck.obj" scale="1.0"/>
+			<origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+		</physical>
+		<material name="Steel"/>
+		<look name="wreck_wood"/>
+		<world_transform rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+	</static>
+
+	<static name="WreckMetal" type="model">
+		<physical>
+			<mesh filename="wreck/meshes/metal.obj" scale="1.0"/>
+			<origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+		</physical>
+		<material name="Steel"/>
+		<look name="wreck_rust"/>
+		<world_transform rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+	</static>
+
+	<static name="Rocks" type="model">
+		<physical>
+			<mesh filename="wreck/meshes/rocks.obj" scale="1.0"/>
+			<origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+		</physical>
+		<material name="Rock"/>
+		<look name="wreck_rock"/>
+		<world_transform rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+	</static>
+
+	<static name="Tyres" type="model">
+		<physical>
+			<mesh filename="wreck/meshes/tyres.obj" scale="1.0"/>
+			<origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+		</physical>
+		<material name="Rock"/>
+		<look name="wreck_rubber"/>
+		<world_transform rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+	</static>
+
+	<static name="NetFloats" type="model">
+		<physical>
+			<mesh filename="wreck/meshes/floats.obj" scale="1.0"/>
+			<origin rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+		</physical>
+		<material name="Rock"/>
+		<look name="wreck_float"/>
+		<world_transform rpy="0.0 0.0 0.0" xyz="0.0 0.0 0.0"/>
+	</static>
+
+	<!-- The URDF frame is +Z up: roll by pi to stand upright in NED, yaw -pi/2 to face west,
+	     towards the hull. Starts 0.5 m above the seabed and sinks onto it. -->
+	<include file="$(find amphix_scenarios)/scenarios/asr_sdm.scn">
+		<arg name="vehicle_name" value="asr_sdm"/>
+		<arg name="position" value="1.6 4.6 14.5"/>
+		<arg name="orientation" value="3.14159 0.0 -1.5708"/>
+		<arg name="material" value="Aluminium"/>
+	</include>
+</scenario>

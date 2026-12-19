@@ -90,3 +90,6 @@ __pycache__/
 # itself, so no package has to reach into another package's share directory.
 !asr_sdm_ws/src/*/data/physical_proxy.obj
 !asr_sdm_ws/src/*/data/*/physical_proxy.obj
+
+# Wreck site of asr_sdm_wreck.scn, generated at build time by tools/wreck_gen.py
+amphix_scenarios/data/wreck/

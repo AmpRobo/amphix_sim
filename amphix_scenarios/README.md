@@ -12,6 +12,7 @@ Example AmphiX scenarios with their meshes and textures, taken from [bvibhav/sto
 | `blueboat_sea.scn` | Sonobot surface vehicle at sea |
 | `asr_sdm_test.scn` | asr_sdm screw-drive snake robot on dry ground |
 | `asr_sdm_water.scn` | asr_sdm on a seabed 3 m below the surface |
+| `asr_sdm_wreck.scn` | asr_sdm next to a fishing-boat wreck 15 m deep, for 3D reconstruction (see [Wreck site](#wreck-site)) |
 
 `bluerov2.scn`, `blueboat.scn`, `sonobot.scn`, `turbine1.scn`, `turbine2.scn` and `asr_sdm.scn` are vehicle and object definitions included by the scenes above; they cannot be launched on their own.
 
@@ -46,6 +47,7 @@ All six top-level scenes load and run in `amphix_simulator`. The `*_nogpu` simul
 - Screw propulsion is not modelled: spinning rotors only interact with the ground through contact friction.
 - In water it is stable since a fix to multibody link velocities in `amphix_core` (2026-12-10; before it, moving joints made the robot diverge). It sinks and rests on the seabed (8.3 kg mass, ~2.93 kg displaced seawater); with joints swinging ±0.8 rad and all rotors at full speed it crawls along the seabed at roughly 0.1 m/s. `asr_sdm_water.scn` starts it 2.5 m deep, above a seabed at 3 m; `asr_sdm_test.scn` has no ocean.
 - The body servos are limited to 4 N·m (XM430-W350). With the current masses that is not enough to lift the rear of the body, so joints that bend against gravity stop short of their setpoint.
+- The head carries an RGB camera, a depth camera and a light (see [Head camera](#head-camera)), so the asr_sdm scenes no longer load in `amphix_simulator_nogpu`, which supports neither cameras nor lights.
 
 ```bash
 ros2 launch amphix_scenarios scenario.launch.py scenario:=asr_sdm_test.scn
@@ -53,6 +55,10 @@ ros2 launch amphix_scenarios scenario.launch.py scenario:=asr_sdm_test.scn
 
 ```bash
 ros2 launch amphix_scenarios scenario.launch.py scenario:=asr_sdm_water.scn
+```
+
+```bash
+ros2 launch amphix_scenarios scenario.launch.py scenario:=asr_sdm_wreck.scn
 ```
 
 ### Joints
@@ -86,3 +92,48 @@ The trailing `__N` is the segment (or joint group) index; the `segment_0`/`_0` i
 | Screw rotors (6–13) | 20.94 rad/s (200 rpm), 0.1 N·m — placeholder values, no motor model yet |
 
 Match joints by `name`, not by index: the order changes if the generator emits actuators in a different order. Which servo of a group is pitch and which is yaw depends on the `origin rpy` of the two revolute joints in the URDF and is not stated here.
+
+### Head camera
+
+`tools/asr_sdm_urdf2scn.py` mounts a camera rig on the head segment (`base_link`), on the body axis just ahead of the front face, tilted up 15°. The optical centre is about 5 cm above the ground when the robot rests on its rotors. The constants (`CAM_*`, `DEPTH_RANGE`, `HEADLIGHT_LM`) are at the top of the script.
+
+| Topic | Type | Content |
+|---|---|---|
+| `/asr_sdm/camera/image_color` | `sensor_msgs/Image`, `rgb8` | 640×480 colour image, 10 Hz, 80° horizontal field of view |
+| `/asr_sdm/camera/camera_info` | `sensor_msgs/CameraInfo` | pinhole without distortion: fx = fy = 381.36, cx = 320, cy = 240 |
+| `/asr_sdm/depth/image_depth` | `sensor_msgs/Image`, `32FC1` | depth along the optical axis (m, not the ray length), same pose and intrinsics as the colour image; 0 where nothing lies within 0.05–10 m |
+| `/asr_sdm/depth/camera_info` | `sensor_msgs/CameraInfo` | same intrinsics |
+
+- Both images carry `frame_id` `asr_sdm/camera_optical` (x right, y down, z forward). Its pose in `base_link` is xyz (0.01, 0, 0), rpy (−1.308997, 0, −1.570796) (URDF convention: fixed axes, R = Rz·Ry·Rx). The `camera_info` messages carry the sensor names (`asr_sdm/camera`, `asr_sdm/depth_camera`) instead; the ROS wrapper sets their frame that way.
+- The camera pose in the world is T_world_base · T_base_cam. T_world_base comes from `/asr_sdm/odometry` (frame `world_ned`, no noise) or from TF `world_ned` → `asr_sdm/base_link`, which the robot now publishes. The camera frame itself is not on TF; publish it with:
+
+  ```bash
+  ros2 run tf2_ros static_transform_publisher --x 0.01 --roll -1.308996939 --yaw -1.570796327 --frame-id asr_sdm/base_link --child-frame-id asr_sdm/camera_optical
+  ```
+
+- A spot light (`headlight`, 100° cone, 20 000 lm) shines along the optical axis. AmphiX calls the value `illuminance`, but uses it as luminous flux. In daylight 15 m deep it mainly brings back colour within 1–2 m and lights the inside of the wreck.
+- Checked in `asr_sdm_wreck.scn` with the robot at rest: depth pixels back-projected with the odometry pose and the extrinsics above lie a median 2.3 mm (99th percentile 6 mm) from the ground-truth meshes.
+- Image stamps are taken when the rendered image reaches the ROS wrapper, after the GPU read-back, so they lag the pose the image was rendered at. On the test machine (Intel integrated GPU), images of a moving robot matched the odometry about 0.15 s before their stamp: median 9 mm from the ground truth, against 24 mm with the pose at the stamp itself, while the robot turned about 6°/s. The delay depends on the GPU and the rendering load. For exact poses, take images while the robot is still, or estimate the delay on your machine the same way.
+
+## Wreck site
+
+`asr_sdm_wreck.scn` puts asr_sdm next to a fishing-boat wreck, as a test scene for 3D reconstruction. The wreck site under `data/wreck/` is generated at build time by `tools/wreck_gen.py` (about 20 s; it also needs `python3-pil`) and is not in the source tree. Everything is seeded, so every build gives the same site.
+
+- A 12 m × 4 m steel fishing boat with a wheelhouse, stern gantry, trawl winch and fish hold. Its bow points north and it is centred on the world origin, on a sandy seabed 15 m deep (NED z = 15). It is listed 18° to port and 2.5° bow down, with the keel 0.75 m in the sand, a sediment berm along the port side and scour pits at the bow and stern.
+- Damage: a torn breach in the starboard bilge, with plates bent inwards; a collapsed deck next to it; an open fish hold and engine hatch; a wheelhouse with missing windows, a caved-in roof and its door lying on deck; broken bulwarks and rust-through holes.
+- Clutter: a fallen mast with its crosstree lying off the port side, a boom from the deck to the seabed, tyre fenders on the starboard side, oil drums, planks, fish crates, rocks and net floats.
+- Textures are non-repeating on the hull, deck and wheelhouse (about 3 mm per pixel). On the seabed, rocks and debris they tile every 2–4 m. The hull has plate seams, rust, marine growth, barnacles and painted names: "SD-27" on the bows, "KAIYO MARU" on the transom.
+- The robot starts at NED (1.6, 4.6), off the starboard side, facing west towards the breach about 2–3 m away.
+- Water: `jerlov="0.1"`, no current, marine snow on (`<particles enabled="true"/>`, as in `asr_sdm_water.scn`). The flecks follow the robot (about 5000 in a 3 m radius) and show only in the RGB image. The depth image and the ground truth do not contain them, so they act as noise for photometric reconstruction. Set `enabled="false"` for clean images.
+
+| File under `data/wreck/` | Content |
+|---|---|
+| `meshes/*.obj` | One mesh per look: `seabed`, `hull`, `paint` (wheelhouse and transom), `deck` (with planks and crates), `metal`, `rocks`, `tyres`, `floats`. Each one is both the visual and the physical mesh. |
+| `textures/*.jpg` | Procedural albedo textures |
+| `ground_truth/wreck.ply` | All wreck and debris meshes merged (binary PLY) |
+| `ground_truth/seabed.ply` | The 60 × 60 m seabed mesh |
+| `ground_truth/site.json` | Seabed depth, ship pose `T_world_ship`, robot start, mesh sizes |
+
+All vertices are in the world NED frame (metres), and the scene places every mesh with an identity transform. So the meshes are the ground truth: a reconstruction expressed in `world_ned` (camera poses from odometry, as above) can be compared with them directly, for example as cloud-to-mesh distance in CloudCompare or Open3D. Only the infinite plane 0.55 m below the nominal seabed, outside the 60 × 60 m mesh, is not in the ground truth.
+
+To change the site, edit the constants at the top of `tools/wreck_gen.py` (depth, list, trim, heading, burial) and rebuild. If you move the wreck or change the depth, update the robot `position` in `asr_sdm_wreck.scn` too; `SPAWN_W` in the script only keeps debris away from that spot.
