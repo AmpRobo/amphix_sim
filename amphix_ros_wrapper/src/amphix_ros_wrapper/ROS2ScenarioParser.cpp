@@ -59,6 +59,7 @@
 #include "amphix_ros_wrapper/srv/sonar_settings.hpp"
 #include "amphix_ros_wrapper/srv/sonar_settings2.hpp"
 #include "image_transport/image_transport.hpp"
+#include <algorithm>
 #include "amphix_ros_wrapper/msg/event.hpp"
 #include "amphix_ros_wrapper/msg/event_array.hpp"
 
@@ -705,6 +706,33 @@ std::unique_ptr<Actuator, ActuatorDeleter> ROS2ScenarioParser::ParseActuator(XML
     return act;
 }
 
+// image_transport publishes every installed transport plugin by default, but some cannot encode
+// some images and then log an error for every frame once something subscribes to their topic
+// (e.g. rqt_image_view listing them): "compressed" (JPEG/PNG) and "theora" cannot take the 32FC1
+// depth images, and "compressedDepth" takes only depth images. So depth cameras publish raw,
+// compressedDepth and zstd, and colour cameras raw, compressed, theora and zstd.
+// image_transport reads the plugin list from the parameter "<topic>.enable_pub_plugins", whose name
+// it builds by cutting the length of the node namespace off the front of the resolved topic and
+// turning '/' into '.' (for /asr_sdm/depth/image_depth under /amphix_ros_wrapper:
+// "e_depth.enable_pub_plugins"); declaring it first sets the default, and a value given with
+// --ros-args still wins.
+static void SetImageTransports(const std::shared_ptr<rclcpp::Node>& nh, const std::string& topic,
+                               const std::vector<std::string>& transports)
+{
+    std::string resolved = nh->get_node_topics_interface()->resolve_topic_name(topic);
+    std::string ns = nh->get_effective_namespace();
+    std::string name = resolved.size() > ns.size() ? resolved.substr(ns.size()) : resolved;
+    std::replace(name.begin(), name.end(), '/', '.');
+    if (!name.empty() && name.front() == '.')
+        name.erase(0, 1);
+    name += ".enable_pub_plugins";
+    std::vector<std::string> plugins;
+    for (const auto& t : transports)
+        plugins.push_back("image_transport/" + t);
+    if (!nh->has_parameter(name))
+        nh->declare_parameter(name, plugins);
+}
+
 std::unique_ptr<Sensor, SensorDeleter> ROS2ScenarioParser::ParseSensor(XMLElement* element, std::string_view namePrefix)
 {
     std::unique_ptr<Sensor, SensorDeleter> sens = ScenarioParser::ParseSensor(element, namePrefix);
@@ -897,6 +925,7 @@ std::unique_ptr<Sensor, SensorDeleter> ROS2ScenarioParser::ParseSensor(XMLElemen
                 {
                     if (auto it = pubTopics.find("topic"); it != pubTopics.end())
                     {
+                        SetImageTransports(nh_, it->second + "/image_color", {"raw", "compressed", "theora", "zstd"});
                         imgPubs[sensorName] = imgTrans->advertise(it->second + "/image_color", queueSize);
                         pubs[sensorName + "/info"] = nh_->create_publisher<sensor_msgs::msg::CameraInfo>(it->second + "/camera_info", queueSize);
                         ColorCamera* cam = static_cast<ColorCamera*>(sens.get());
@@ -909,6 +938,7 @@ std::unique_ptr<Sensor, SensorDeleter> ROS2ScenarioParser::ParseSensor(XMLElemen
                 {
                     if (auto it = pubTopics.find("topic"); it != pubTopics.end())
                     {
+                        SetImageTransports(nh_, it->second + "/image_depth", {"raw", "compressedDepth", "zstd"});
                         imgPubs[sensorName] = imgTrans->advertise(it->second + "/image_depth", queueSize);
                         pubs[sensorName + "/info"] = nh_->create_publisher<sensor_msgs::msg::CameraInfo>(it->second + "/camera_info", queueSize);
                         DepthCamera* cam = static_cast<DepthCamera*>(sens.get());

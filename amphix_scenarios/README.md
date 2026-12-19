@@ -98,7 +98,7 @@ Match joints by `name`, not by index: the order changes if the generator emits a
 
 ### Head camera
 
-`tools/asr_sdm_urdf2scn.py` mounts a camera rig on the head segment (`base_link`) where the head unit carries its RealSense D405 and LED: the camera at the front of the D405, 0.094 m ahead of `base_link` and looking straight ahead (the D405 sits 1.1 mm off the cabin axis by design, so the camera is 1.1 mm below the body axis and 0.17 mm to its left; `head_unit` in `data/asr_sdm/cad/frames.txt` and `HEAD_D405_OFFSET` in the script hold that offset) (the D405 is fixed in the head; before the head unit was added, the rig sat at x = 0.01 m, tilted up 15°), and the light just ahead of the lens cover, 13 mm above the axis like the LED. The optical centre is about 5 cm above the ground when the robot rests on its rotors. The camera keeps the specifications below, not the D405's. The constants (`CAM_*`, `DEPTH_RANGE`, `HEADLIGHT_LM`) are at the top of the script.
+`tools/asr_sdm_urdf2scn.py` mounts a camera rig on the head segment (`base_link`) where the head unit carries its RealSense D405 and LED: the camera 0.5 mm ahead of the D405 lens cover, 0.098 m ahead of `base_link` and looking straight ahead (3.7 mm ahead of the D405 itself: AmphiX's colour camera draws geometry nearer than its near plane, so behind the opaque cover its image was a uniform blue) (the D405 sits 1.1 mm off the cabin axis by design, so the camera is 1.1 mm below the body axis and 0.17 mm to its left; `head_unit` in `data/asr_sdm/cad/frames.txt` and `HEAD_D405_OFFSET` in the script hold that offset) (the D405 is fixed in the head; before the head unit was added, the rig sat at x = 0.01 m, tilted up 15°), and the light just ahead of the lens cover, 13 mm above the axis like the LED. The optical centre is about 5 cm above the ground when the robot rests on its rotors. The camera keeps the specifications below, not the D405's. The constants (`CAM_*`, `DEPTH_RANGE`, `HEADLIGHT_LM`) are at the top of the script.
 
 | Topic | Type | Content |
 |---|---|---|
@@ -107,11 +107,12 @@ Match joints by `name`, not by index: the order changes if the generator emits a
 | `/asr_sdm/depth/image_depth` | `sensor_msgs/Image`, `32FC1` | depth along the optical axis (m, not the ray length), same pose and intrinsics as the colour image; 0 where nothing lies within 0.05–10 m |
 | `/asr_sdm/depth/camera_info` | `sensor_msgs/CameraInfo` | same intrinsics |
 
-- Both images carry `frame_id` `asr_sdm/camera_optical` (x right, y down, z forward). Its pose in `base_link` is xyz (0.094156, 0.000171, −0.001101), rpy (−1.570796, 0, −1.570796) (URDF convention: fixed axes, R = Rz·Ry·Rx). The `camera_info` messages carry the sensor names (`asr_sdm/camera`, `asr_sdm/depth_camera`) instead; the ROS wrapper sets their frame that way.
+- Compressed variants: the colour image also on `/compressed` (JPEG), `/theora` and `/zstd`, the depth image on `/compressedDepth` (PNG, 32FC1 kept) and `/zstd`. The plugins that cannot encode an image type are not published for it (`amphix_ros_wrapper` sets image_transport's `enable_pub_plugins`), so e.g. `/asr_sdm/depth/image_depth/compressed` does not exist. In `rqt_image_view`, pick the base topic (`/asr_sdm/camera/image_color`), not a `/compressed` entry: with a transport topic saved as its topic, `rqt` aborted at start-up with `invalid allocator`.
+- Both images carry `frame_id` `asr_sdm/camera_optical` (x right, y down, z forward). Its pose in `base_link` is xyz (0.097856, 0.000171, −0.001101), rpy (−1.570796, 0, −1.570796) (URDF convention: fixed axes, R = Rz·Ry·Rx). The `camera_info` messages carry the sensor names (`asr_sdm/camera`, `asr_sdm/depth_camera`) instead; the ROS wrapper sets their frame that way.
 - The camera pose in the world is T_world_base · T_base_cam. T_world_base comes from `/asr_sdm/odometry` (frame `world_ned`, no noise) or from TF `world_ned` → `asr_sdm/base_link`, which the robot now publishes. The camera frame itself is not on TF; publish it with:
 
   ```bash
-  ros2 run tf2_ros static_transform_publisher --x 0.094156 --y 0.000171 --z -0.001101 --roll -1.570796327 --yaw -1.570796327 --frame-id asr_sdm/base_link --child-frame-id asr_sdm/camera_optical
+  ros2 run tf2_ros static_transform_publisher --x 0.097856 --y 0.000171 --z -0.001101 --roll -1.570796327 --yaw -1.570796327 --frame-id asr_sdm/base_link --child-frame-id asr_sdm/camera_optical
   ```
 
 - A spot light (`headlight`, 100° cone, 20 000 lm) shines parallel to the optical axis. AmphiX calls the value `illuminance`, but uses it as luminous flux. In daylight 15 m deep it mainly brings back colour within 1–2 m and lights the inside of the wreck.
@@ -127,7 +128,7 @@ Match joints by `name`, not by index: the order changes if the generator emits a
 - Clutter: a fallen mast with its crosstree lying off the port side, a boom from the deck to the seabed, tyre fenders on the starboard side, oil drums, planks, fish crates, rocks and net floats.
 - Textures are non-repeating on the hull, deck and wheelhouse (about 3 mm per pixel). On the seabed, rocks and debris they tile every 2–4 m. The hull has plate seams, rust, marine growth, barnacles and painted names: "SD-27" on the bows, "KAIYO MARU" on the transom.
 - The robot starts at NED (1.6, 4.6), off the starboard side, facing west towards the breach about 2–3 m away.
-- Water: `jerlov="0.1"`, no current, marine snow on (`<particles enabled="true"/>`, as in `asr_sdm_water.scn`). The flecks follow the robot (about 5000 in a 3 m radius) and show only in the RGB image. The depth image and the ground truth do not contain them, so they act as noise for photometric reconstruction. Set `enabled="false"` for clean images.
+- Water: `jerlov="0.2"`, no current, marine snow on (`<particles enabled="true"/>`, as in `asr_sdm_water.scn`). The flecks follow the robot (about 5000 in a 3 m radius) and show only in the RGB image. The depth image and the ground truth do not contain them, so they act as noise for photometric reconstruction. Set `enabled="false"` for clean images.
 
 | File under `data/wreck/` | Content |
 |---|---|

@@ -14,7 +14,7 @@
 	<environment>
 		<ned latitude="56.136459" longitude="-2.706819"/>
 		<ocean>
-			<water density="1025.0" jerlov="0.1"/>
+			<water density="1025.0" jerlov="0.2"/>
 			<waves height="0.0"/>
 			<!-- Marine snow: white, irregular flocculent aggregates drifting in the water.
 			     The RGB camera sees it; the depth camera and the ground truth do not. -->

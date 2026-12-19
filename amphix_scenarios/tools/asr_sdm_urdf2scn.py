@@ -31,10 +31,12 @@ MESH_REL = 'asr_sdm/meshes'  # relative to amphix_scenarios/data
 # and LED (data/asr_sdm/cad/head_unit.stp). The head's mounting face is at base_link
 # x = 0.0055 m and its cabin on the body axis; head x points to base_link -Z, head y to
 # +Y, head z to +X. The D405 axis is off the cabin axis by HEAD_D405_OFFSET (head x, y,
-# z in m, as in data/asr_sdm/cad/frames.txt). The camera sits at the front of the D405
-# (88.5 mm ahead of the D405 frame origin), looking straight ahead as the D405 is fixed
-# in the head; the lens cover just ahead of it is nearer than the 0.02 m near plane, so
-# it does not show. The light sits on the LED's axis (14 mm to head -x, i.e. above) just
+# z in m, as in data/asr_sdm/cad/frames.txt). The camera looks straight ahead, as the
+# D405 is fixed in the head. It sits 0.5 mm ahead of the lens cover (front face 91.7 mm
+# ahead of the D405 frame origin), not at the D405 itself (88.5 mm): AmphiX's colour
+# camera draws geometry nearer than its 0.02 m near plane, so from behind the opaque
+# cover its image was a uniform blue (the depth camera, near plane 0.05 m, was fine).
+# The 3.7 mm shift is negligible. The light sits on the LED's axis (14 mm to head -x, i.e. above) just
 # ahead of the cover (95.5 mm), so the cover does not shade it. The robot rests on its
 # rotors (radius 0.047 m), so the optical centre is ~5 cm above the ground.
 HEAD_FACE_X = 0.0055
@@ -47,7 +49,7 @@ def head_to_base(x, y, z):
     return (HEAD_FACE_X + z + oz, y + oy, -(x + ox))
 
 
-CAM_XYZ = head_to_base(0.0, 0.0, 0.0885)
+CAM_XYZ = head_to_base(0.0, 0.0, 0.0922)
 CAM_TILT_DEG = 0.0          # optical axis pitched up from base_link +X
 LIGHT_XYZ = head_to_base(-0.014, 0.0, 0.0955)
 CAM_RES = (640, 480)

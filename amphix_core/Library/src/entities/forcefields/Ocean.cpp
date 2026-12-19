@@ -56,7 +56,7 @@ Ocean::Ocean(std::string_view uniqueName, Scalar waves, Fluid l) : ForcefieldEnt
     wavesDebug_.type = RenderableType::HYDRO_POINTS;
     wavesDebug_.model = glm::mat4(1.f);
     wavesDebug_.data = std::make_shared<std::vector<glm::vec3>>();
-    waterType_ = Scalar(0.0);
+    waterType_ = Scalar(0.2);
 }
 
 bool Ocean::HasWaves() const
