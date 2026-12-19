@@ -584,6 +584,28 @@ namespace amphix
         }
     };
     
+    //! A structure containing the parameters of the suspended particles (underwater snow).
+    struct OceanParticlesSettings
+    {
+        GLuint count;     //!< Number of particles simulated around each view
+        GLfloat range;    //!< Radius of the particle volume around the view [m]
+        GLfloat sizeMin;  //!< Minimum sprite width [m]
+        GLfloat sizeMax;  //!< Maximum sprite width [m]
+        GLfloat albedo;   //!< Particle albedo (brightness)
+        bool flocs;       //!< Irregular flocculent shapes (marine snow) instead of round flakes
+
+        //! A constructor setting the standard values.
+        OceanParticlesSettings()
+        {
+            count = STD_OCEAN_PARTICLES_COUNT;
+            range = STD_OCEAN_PARTICLES_RADIUS;
+            sizeMin = 0.004f;
+            sizeMax = 0.014f;
+            albedo = 0.3f;
+            flocs = false;
+        }
+    };
+
     //! A structure containing settings for drawing helper objects.
     struct HelperSettings
     {

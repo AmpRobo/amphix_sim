@@ -16,9 +16,9 @@
 		<ocean>
 			<water density="1025.0" jerlov="0.1"/>
 			<waves height="0.0"/>
-			<!-- Marine snow (white flecks), as in asr_sdm_water.scn. The RGB camera
-			     sees it; the depth camera and the ground truth do not. -->
-			<particles enabled="true"/>
+			<!-- Marine snow: white, irregular flocculent aggregates drifting in the water.
+			     The RGB camera sees it; the depth camera and the ground truth do not. -->
+			<particles enabled="true" type="floc" count="2000"/>
 			<current type="uniform">
 				<velocity xyz="0.0 0.0 0.0"/>
 			</current>

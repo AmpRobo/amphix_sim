@@ -115,6 +115,12 @@ void Ocean::SetParticles(bool enabled)
         glOcean_->SetParticles(enabled);
 }
 
+void Ocean::SetParticlesSettings(const OceanParticlesSettings& settings)
+{
+    if(glOcean_ != nullptr)
+        glOcean_->SetParticlesSettings(settings);
+}
+
 void Ocean::SetConditions(Scalar waterTemp)
 {
     if(glOcean_ != nullptr)

@@ -61,6 +61,9 @@ ROS_DEPS=(
   libpcl-dev
   python3-colcon-common-extensions
   python3-rosdep
+  # amphix_scenarios: tools/step2obj.py tessellates the asr_sdm STEP models at build
+  # time; rosdep has no key for it, so it is not in package.xml.
+  python3-gmsh
 )
 
 DOCS_DEPS=(

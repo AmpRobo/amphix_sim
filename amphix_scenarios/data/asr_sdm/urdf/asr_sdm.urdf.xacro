@@ -217,4 +217,38 @@
     <child link="screwdrive_segment_0"/>
     <origin rpy="0 -1.5707963267948966 0" xyz="0 0 0"/>
   </joint>
+
+  <!-- ================= 头部单元 (v400 head_unit.stp) ================= -->
+  <!-- 圆柱舱 r=0.029，沿自身 +z 朝前：z=0 为安装面（z=-0.002 为插入节段的止口），
+       前端为 RealSense D405 与 LED。D405 基线沿自身 y（水平），LED 在自身 -x 侧（朝上）。
+       质量 0.20 kg 为估算值（舱体与盖按 1.2 g/cm³ 的 CAD 体积 + D405 约 60 g + 电路板与 LED），
+       请替换为实测值；惯量按同尺寸实心均质圆柱计算，质心取圆柱中心。 -->
+  <link name="head_unit">
+    <collision>
+      <origin rpy="0 0 0" xyz="0 0 0.0464"/>
+      <geometry>
+        <cylinder length="0.0968" radius="0.029"/>
+      </geometry>
+    </collision>
+    <inertial>
+      <mass value="0.20"/>
+      <origin rpy="0 0 0" xyz="0 0 0.0464"/>
+      <inertia ixx="1.982e-04" ixy="0" ixz="0" iyy="1.982e-04" iyz="0" izz="8.41e-05"/>
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0"/>
+      <geometry>
+        <mesh filename="package://amphix_scenarios/data/asr_sdm/meshes/head_unit.stl"/>
+      </geometry>
+      <material name="mat_head_unit">
+        <color rgba="0.678431 0.709804 0.741176 1"/>
+      </material>
+    </visual>
+  </link>
+  <!-- 节段 0 前端面在其 z=-0.0055；头部 +z 对准节段 -z（绕 y 转 π），使 LED 位于 base_link +Z 侧。 -->
+  <joint name="screwdrive_segment_0_to_head_unit" type="fixed">
+    <parent link="screwdrive_segment_0"/>
+    <child link="head_unit"/>
+    <origin rpy="0 3.141592653589793 0" xyz="0 0 -0.0055"/>
+  </joint>
 </robot>

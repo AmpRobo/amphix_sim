@@ -370,6 +370,16 @@ bool OpenGLOcean::GetParticlesEnabled()
     return particlesEnabled_;
 }
 
+void OpenGLOcean::SetParticlesSettings(const OceanParticlesSettings& settings)
+{
+    particlesSettings_ = settings;
+}
+
+const OceanParticlesSettings& OpenGLOcean::GetParticlesSettings() const
+{
+    return particlesSettings_;
+}
+
 glm::vec3 OpenGLOcean::GetLightAttenuation()
 {
     return lightAbsorption_ + GetLightScattering();
@@ -580,9 +590,14 @@ std::shared_ptr<OpenGLOceanParticles> OpenGLOcean::AllocateParticles(OpenGLView*
     if(oceanParticles_.find(view) != oceanParticles_.end())
         return oceanParticles_.at(view);
 
-    std::shared_ptr<OpenGLOceanParticles> particles = std::make_shared<OpenGLOceanParticles>(STD_OCEAN_PARTICLES_COUNT, STD_OCEAN_PARTICLES_RADIUS);
+    std::shared_ptr<OpenGLOceanParticles> particles = CreateParticles();
     oceanParticles_.insert({view, particles});
     return particles;
+}
+
+std::shared_ptr<OpenGLOceanParticles> OpenGLOcean::CreateParticles() const
+{
+    return std::make_shared<OpenGLOceanParticles>(particlesSettings_);
 }
 
 void OpenGLOcean::AssignParticles(OpenGLView* view, const std::shared_ptr<OpenGLOceanParticles>& particles)

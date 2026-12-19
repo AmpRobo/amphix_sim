@@ -7,8 +7,13 @@ Generates, from the expanded URDF and its binary STL visual meshes:
     collision cylinders, or the convex hull where the URDF has no collision
   - <out.scn>                                  the <robot> definition
 
+Visual meshes made from CAD by tools/step2obj.py (<stem>.obj with its colour texture
+<stem>.png) must already be in <data_asr_sdm_dir>/meshes: they are used as they are, in
+place of an STL of the same name, and get a textured look instead of the plain gray one.
+
 usage (from amphix_scenarios/):
   xacro data/asr_sdm/urdf/asr_sdm_wrapper.urdf.xacro > /tmp/asr_sdm.urdf
+  python3 tools/step2obj.py data/asr_sdm/cad/screw_rotor_left_0.stp data/asr_sdm/meshes   # each .stp
   python3 tools/asr_sdm_urdf2scn.py /tmp/asr_sdm.urdf data/asr_sdm/meshes data/asr_sdm scenarios/asr_sdm.scn
 """
 import math
@@ -22,13 +27,29 @@ import numpy as np
 urdf_path, stl_dir, data_dir, out_path = sys.argv[1:5]
 MESH_REL = 'asr_sdm/meshes'  # relative to amphix_scenarios/data
 
-# Head camera rig on base_link (segment 0). The front face of the segment is at
-# x = 0.0055 m; the rig sits just ahead of it on the body axis, so the screw rotors
-# (behind the face) stay out of view. The robot rests on its rotors (radius 0.047 m),
-# so the optical centre is ~5 cm above the ground; the rig is tilted up to see more
-# of what is ahead than of the ground right in front of the head.
-CAM_XYZ = (0.010, 0.0, 0.0)
-CAM_TILT_DEG = 15.0         # optical axis pitched up from base_link +X
+# Head camera rig on base_link (segment 0), placed as the head unit's RealSense D405
+# and LED (data/asr_sdm/cad/head_unit.stp). The head's mounting face is at base_link
+# x = 0.0055 m and its cabin on the body axis; head x points to base_link -Z, head y to
+# +Y, head z to +X. The D405 axis is off the cabin axis by HEAD_D405_OFFSET (head x, y,
+# z in m, as in data/asr_sdm/cad/frames.txt). The camera sits at the front of the D405
+# (88.5 mm ahead of the D405 frame origin), looking straight ahead as the D405 is fixed
+# in the head; the lens cover just ahead of it is nearer than the 0.02 m near plane, so
+# it does not show. The light sits on the LED's axis (14 mm to head -x, i.e. above) just
+# ahead of the cover (95.5 mm), so the cover does not shade it. The robot rests on its
+# rotors (radius 0.047 m), so the optical centre is ~5 cm above the ground.
+HEAD_FACE_X = 0.0055
+HEAD_D405_OFFSET = (0.001101, 0.000171, 0.000156)
+
+
+def head_to_base(x, y, z):
+    """Point in the head's D405 frame (m) -> base_link."""
+    ox, oy, oz = HEAD_D405_OFFSET
+    return (HEAD_FACE_X + z + oz, y + oy, -(x + ox))
+
+
+CAM_XYZ = head_to_base(0.0, 0.0, 0.0885)
+CAM_TILT_DEG = 0.0          # optical axis pitched up from base_link +X
+LIGHT_XYZ = head_to_base(-0.014, 0.0, 0.0955)
 CAM_RES = (640, 480)
 CAM_HFOV_DEG = 80.0
 CAM_RATE = 10.0             # Hz, RGB and depth
@@ -75,11 +96,19 @@ def stl_to_obj(src, dst):
 
 VOLUMES = {}
 os.makedirs(os.path.join(data_dir, 'meshes', 'physical'), exist_ok=True)
-for fn in sorted(os.listdir(stl_dir)):
+# Textured visual meshes from CAD (tools/step2obj.py): stem -> look name.
+TEXTURED = {fn[:-4]: f'asr_sdm_{fn[:-4]}' for fn in sorted(os.listdir(os.path.join(data_dir, 'meshes')))
+            if fn.endswith('.png') and os.path.isfile(os.path.join(data_dir, 'meshes', fn[:-4] + '.obj'))}
+for fn in sorted(os.listdir(stl_dir) if os.path.isdir(stl_dir) else []):  # all from CAD: no STL dir
     if fn.endswith('.stl'):
+        if fn[:-4] in TEXTURED:
+            print(f'{fn}: skipped, {fn[:-4]}.obj comes from the STEP model')
+            continue
         lo, hi, nf = stl_to_obj(os.path.join(stl_dir, fn),
                                 os.path.join(data_dir, 'meshes', fn[:-4] + '.obj'))
         print(f'{fn}: {nf} faces, extent {np.round(hi - lo, 4)}')
+for stem in TEXTURED:
+    print(f'{stem}.obj: from the STEP model, textured with {stem}.png')
 
 
 # ---------- low-poly physical meshes ----------
@@ -246,7 +275,7 @@ def link_xml(urdf_name, sf_name, tag, indent):
             f'{i}\t\t<origin {origin_attr(T_vis)}/>\n'
             f'{i}\t</visual>\n'
             f'{i}\t<material name="$(arg material)"/>\n'
-            f'{i}\t<look name="asr_sdm_gray"/>\n'
+            f'{i}\t<look name="{TEXTURED.get(mesh[:-4], "asr_sdm_gray")}"/>\n'
             f'{i}\t<mass value="{fmt(mass)}"/>\n'
             f'{i}\t<inertia xyz="{Ixx:.6e} {Iyy:.6e} {Izz:.6e}"/>\n'
             f'{i}\t<cg {origin_attr(T_cg)}/>\n'
@@ -262,7 +291,11 @@ w('     Include it from a scene and pass: vehicle_name, position, orientation, m
 w('     The model frame is the URDF base_link frame (+X forward, +Z up); use orientation\n')
 w('     "3.14159 0 0" to place it upright in the NED world. -->\n')
 w('<scenario>\n')
-w('\t<looks>\n\t\t<look name="asr_sdm_gray" rgb="0.678 0.710 0.741" roughness="0.4" metalness="0.5"/>\n\t</looks>\n\n')
+w('\t<looks>\n\t\t<look name="asr_sdm_gray" rgb="0.678 0.710 0.741" roughness="0.4" metalness="0.5"/>\n')
+# The texture holds the CAD part colours; the look colour tints it, so it is white.
+for stem, look in TEXTURED.items():
+    w(f'\t\t<look name="{look}" gray="1.0" roughness="0.5" metalness="0.1" texture="{MESH_REL}/{stem}.png"/>\n')
+w('\t</looks>\n\n')
 w('\t<robot name="$(arg vehicle_name)" fixed="false" self_collisions="false">\n')
 w(link_xml(MERGED, BASE, 'base_link', '\t\t'))
 w('\n')
@@ -333,9 +366,12 @@ T_cam = np.eye(4)
 T_cam[:3, :3] = R_cam
 T_cam[:3, 3] = CAM_XYZ
 cam_origin = origin_attr(T_cam)
+T_light = T_cam.copy()
+T_light[:3, 3] = LIGHT_XYZ
+light_origin = origin_attr(T_light)
 cam_specs = f'resolution_x="{CAM_RES[0]}" resolution_y="{CAM_RES[1]}" horizontal_fov="{fmt(CAM_HFOV_DEG)}"'
 w(f'\t\t<!-- Head camera rig: RGB camera, a depth camera with the same pose and intrinsics\n'
-  f'\t\t     (registered RGB-D) and a spot light. Pose in base_link: {cam_origin}\n'
+  f'\t\t     (registered RGB-D) at the head unit D405, and a spot light at its LED. Camera pose in base_link: {cam_origin}\n'
   f'\t\t     (optical frame: x right, y down, z forward; tilted up {fmt(CAM_TILT_DEG)} deg). -->\n'
   f'\t\t<sensor name="camera" type="camera" rate="{fmt(CAM_RATE)}">\n'
   f'\t\t\t<link name="base_link"/>\n'
@@ -354,7 +390,7 @@ w(f'\t\t<!-- Head camera rig: RGB camera, a depth camera with the same pose and 
   f'\t\t\t<link name="base_link"/>\n'
   f'\t\t\t<specs illuminance="{fmt(HEADLIGHT_LM)}" radius="0.01" cone_angle="100.0"/>\n'
   f'\t\t\t<color temperature="5600.0"/>\n'
-  f'\t\t\t<origin {cam_origin}/>\n'
+  f'\t\t\t<origin {light_origin}/>\n'
   f'\t\t</light>\n\n')
 w('\t\t<world_transform xyz="$(arg position)" rpy="$(arg orientation)"/>\n\n')
 w('\t\t<ros_subscriber servos="/$(arg vehicle_name)/servo_setpoints"/>\n')

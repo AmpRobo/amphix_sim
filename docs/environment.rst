@@ -54,6 +54,18 @@ Suspended particles
 
 An additional visual effect included in the ocean rendering is suspended particles, sometimes referred to as underwater snow. It is enabled by default but can easily be disabled from the scenario file or the standard GUI.
 
+The ``<particles>`` node accepts the following optional attributes:
+
+- ``type``: ``flake`` (default) renders small round flecks; ``floc`` renders white, irregular, fluffy aggregates (marine snow), each with a random shape and orientation.
+- ``count``: number of particles simulated around each camera (default 5000 for ``flake``, 4000 for ``floc``).
+- ``range``: radius of the particle volume around each camera [m] (default 3.0).
+- ``size``: minimum and maximum sprite width [m], e.g. ``size="0.008 0.04"`` (default 0.004-0.014 for ``flake``, 0.008-0.04 for ``floc``). A single value gives a fixed size.
+- ``albedo``: brightness of the particles, in range <0,1> (default 0.3 for ``flake``, 0.7 for ``floc``).
+
+.. code-block:: xml
+
+    <particles enabled="true" type="floc" count="4000" size="0.008 0.04" albedo="0.7"/>
+
 Definitions
 -----------
 

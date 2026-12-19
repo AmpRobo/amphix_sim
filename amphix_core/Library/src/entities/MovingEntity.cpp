@@ -30,6 +30,7 @@
 #include "graphics/OpenGLPipeline.h"
 #include "graphics/OpenGLContent.h"
 #include "graphics/OpenGLOceanParticles.h"
+#include "entities/forcefields/Ocean.h"
 
 namespace amphix
 {
@@ -87,7 +88,7 @@ const std::shared_ptr<OpenGLOceanParticles>& MovingEntity::GetOceanParticles()
         && SimulationApp::GetApp()->HasGraphics() 
         && SimulationApp::GetApp()->GetSimulationManager()->IsOceanEnabled())
     {
-        particles_ = std::make_shared<OpenGLOceanParticles>(STD_OCEAN_PARTICLES_COUNT, STD_OCEAN_PARTICLES_RADIUS);
+        particles_ = SimulationApp::GetApp()->GetSimulationManager()->GetOcean()->GetOpenGlOcean()->CreateParticles();
     }
 
     return particles_;

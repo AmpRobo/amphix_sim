@@ -125,6 +125,12 @@ namespace amphix
         //! A method to enable rendering of suspended particles (underwater snow).
         void SetParticles(bool enabled);
 
+        //! A method to set the parameters of the suspended particles (size, number, brightness, shape).
+        /*!
+         \param settings the parameters of the particles
+         */
+        void SetParticlesSettings(const OceanParticlesSettings& settings);
+
         //! A method informing if the particles are enabled.
         bool HasParticles() const;
 

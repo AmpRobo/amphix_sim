@@ -170,6 +170,12 @@ namespace amphix
          */
         std::shared_ptr<OpenGLOceanParticles> AllocateParticles(OpenGLView* view);
 
+        //! A method to create a new particle system using the current particle settings.
+        /*!
+         \return a pointer to the created particle system
+         */
+        std::shared_ptr<OpenGLOceanParticles> CreateParticles() const;
+
         //! A method to assign particle system to a view.
         /*!
          \param view a pointer to the view.
@@ -203,6 +209,15 @@ namespace amphix
 
         //! A method returning informing if the particles are enabled.
         bool GetParticlesEnabled();
+
+        //! A method to set the parameters of the particle systems (applies to systems created afterwards).
+        /*!
+         \param settings the parameters of the particles
+         */
+        void SetParticlesSettings(const OceanParticlesSettings& settings);
+
+        //! A method returning the parameters of the particle systems.
+        const OceanParticlesSettings& GetParticlesSettings() const;
 
         //! A method to get wave height at a specified coordinate.
         /*!
@@ -256,5 +271,6 @@ namespace amphix
 
         int oceanBoxObj_;
         bool particlesEnabled_;
+        OceanParticlesSettings particlesSettings_;
     };
 }

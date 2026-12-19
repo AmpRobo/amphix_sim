@@ -639,11 +639,72 @@ bool ScenarioParser::ParseEnvironment(XMLElement* element)
         
         //Particles
         bool particles = true;
+        OceanParticlesSettings particlesSettings;
         if((item = ocean->FirstChildElement("particles")) != nullptr)
         {
             item->QueryAttribute("enabled", &particles);
+
+            const char* pType = nullptr;
+            if(item->QueryStringAttribute("type", &pType) == XML_SUCCESS)
+            {
+                std::string pTypeStr(pType);
+                if(pTypeStr == "floc") //Marine snow: larger, brighter, irregular aggregates
+                {
+                    particlesSettings.flocs = true;
+                    particlesSettings.count = 4000;
+                    particlesSettings.sizeMin = 0.008f;
+                    particlesSettings.sizeMax = 0.04f;
+                    particlesSettings.albedo = 0.7f;
+                }
+                else if(pTypeStr != "flake")
+                    log.Print(MessageType::WARNING, "Unknown particle type '%s' -> using 'flake'.", pType);
+            }
+
+            unsigned int count;
+            if(item->QueryAttribute("count", &count) == XML_SUCCESS)
+            {
+                if(count > 0)
+                    particlesSettings.count = count;
+                else
+                    log.Print(MessageType::WARNING, "Particle count has to be positive -> using default.");
+            }
+
+            float range;
+            if(item->QueryAttribute("range", &range) == XML_SUCCESS)
+            {
+                if(range > 0.f)
+                    particlesSettings.range = range;
+                else
+                    log.Print(MessageType::WARNING, "Particle range has to be positive -> using default.");
+            }
+
+            const char* size = nullptr;
+            if(item->QueryStringAttribute("size", &size) == XML_SUCCESS)
+            {
+                float s1, s2;
+                int n = sscanf(size, "%f %f", &s1, &s2);
+                if(n == 1)
+                    s2 = s1;
+                if(n >= 1 && s1 > 0.f && s2 > 0.f)
+                {
+                    particlesSettings.sizeMin = std::min(s1, s2);
+                    particlesSettings.sizeMax = std::max(s1, s2);
+                }
+                else
+                    log.Print(MessageType::WARNING, "Particle size definition incorrect -> using default.");
+            }
+
+            float albedo;
+            if(item->QueryAttribute("albedo", &albedo) == XML_SUCCESS)
+            {
+                if(albedo >= 0.f && albedo <= 1.f)
+                    particlesSettings.albedo = albedo;
+                else
+                    log.Print(MessageType::WARNING, "Particle albedo has to be in range <0,1> -> using default.");
+            }
         }
         sm_->GetOcean()->SetParticles(particles);
+        sm_->GetOcean()->SetParticlesSettings(particlesSettings);
 
         //Currents
         if((item = ocean->FirstChildElement("current")) != nullptr)

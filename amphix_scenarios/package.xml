@@ -14,6 +14,8 @@
   <build_depend>python3-numpy</build_depend>
   <build_depend>python3-scipy</build_depend>
   <build_depend>python3-pil</build_depend>
+  <!-- tools/step2obj.py also needs python3-gmsh (apt), which has no rosdep key:
+       setup-dev-env.sh installs it. -->
 
   <exec_depend>amphix_ros_wrapper</exec_depend>
   <exec_depend>launch</exec_depend>

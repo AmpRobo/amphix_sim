@@ -45,7 +45,13 @@ namespace amphix
 		 \param visibleRange a distance at which particles are destroyed/created
          */
         OpenGLOceanParticles(size_t numOfParticles, GLfloat visibleRange);
-		
+
+        //! A constructor.
+        /*!
+         \param settings the parameters of the particle system
+         */
+        OpenGLOceanParticles(const OceanParticlesSettings& settings);
+
         //! A destructor.
         ~OpenGLOceanParticles();	
 		
@@ -78,15 +84,21 @@ namespace amphix
 		
 	private:
 		void Create(glm::vec3 eyePos);
-	
+		static GLuint GenerateFlocTexture();
+
 		std::default_random_engine generator_;
 		std::uniform_real_distribution<GLfloat> uniformd_;
 		std::normal_distribution<GLfloat> normald_;
 		bool initialised_;
 		GLfloat range_;
+		GLfloat sizeMin_;
+		GLfloat sizeMax_;
+		GLfloat albedo_;
+		bool flocs_;
 		glm::vec3 lastEyePos_;
 
 		static GLuint flakeTexture;
+		static GLuint flocTexture;
 		static GLuint noiseTexture; 
 		static std::unique_ptr<GLSLShader> updateShader;
 		static std::unique_ptr<GLSLShader> renderShader;

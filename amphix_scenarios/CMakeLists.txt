@@ -5,8 +5,9 @@ find_package(ament_cmake REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 find_program(XACRO_EXECUTABLE xacro REQUIRED)
 
-# asr_sdm: the OBJ meshes and asr_sdm.scn are generated from the URDF and its STL
-# meshes at build time by tools/asr_sdm_urdf2scn.py; they are not kept in the source tree.
+# asr_sdm: the OBJ meshes and asr_sdm.scn are generated at build time from the STEP
+# models (below) and the URDF by tools/asr_sdm_urdf2scn.py; they are not kept in the
+# source tree. STLs in data/asr_sdm/meshes, if any, are converted too.
 set(ASR_SDM_SRC ${CMAKE_CURRENT_SOURCE_DIR}/data/asr_sdm)
 set(ASR_SDM_GEN ${CMAKE_CURRENT_BINARY_DIR}/asr_sdm_gen)
 set(ASR_SDM_URDF ${ASR_SDM_GEN}/asr_sdm.urdf)
@@ -14,6 +15,44 @@ set(ASR_SDM_SCN ${ASR_SDM_GEN}/scenarios/asr_sdm.scn)
 set(ASR_SDM_STAMP ${ASR_SDM_GEN}/meshes.stamp)
 file(GLOB ASR_SDM_STLS CONFIGURE_DEPENDS ${ASR_SDM_SRC}/meshes/*.stl)
 file(GLOB ASR_SDM_XACROS CONFIGURE_DEPENDS ${ASR_SDM_SRC}/urdf/*.xacro)
+
+# Meshes made from CAD: each data/asr_sdm/cad/<stem>.stp is tessellated by
+# tools/step2obj.py into meshes/<stem>.obj with a colour texture <stem>.png (the STEP
+# part colours) and <stem>.stl for the URDF. <stem> must be the mesh name the URDF uses;
+# cad/frames.txt places STEP models that are not in their link frame, and
+# cad/hidden_parts.txt lists parts hidden inside a model, left out of its mesh.
+file(GLOB ASR_SDM_STEPS CONFIGURE_DEPENDS ${ASR_SDM_SRC}/cad/*.stp)
+set(ASR_SDM_FRAMES ${ASR_SDM_SRC}/cad/frames.txt)
+set(ASR_SDM_HIDDEN ${ASR_SDM_SRC}/cad/hidden_parts.txt)
+set(ASR_SDM_CAD_GEN ${CMAKE_CURRENT_BINARY_DIR}/asr_sdm_cad)
+set(ASR_SDM_CAD_OUTPUTS "")
+set(ASR_SDM_COPY_CAD "")
+if(ASR_SDM_STEPS)
+  set(ASR_SDM_GMSH_PYTHON ${Python3_EXECUTABLE} CACHE FILEPATH
+      "Python interpreter with the gmsh and numpy modules, for tools/step2obj.py")
+  execute_process(COMMAND ${ASR_SDM_GMSH_PYTHON} -c "import gmsh, numpy"
+                  RESULT_VARIABLE ASR_SDM_GMSH_FOUND OUTPUT_QUIET ERROR_QUIET)
+  if(NOT ASR_SDM_GMSH_FOUND EQUAL 0)
+    message(FATAL_ERROR "${ASR_SDM_GMSH_PYTHON} cannot import gmsh and numpy, needed to "
+            "tessellate data/asr_sdm/cad/*.stp. Install them (sudo apt install python3-gmsh) "
+            "or pass -DASR_SDM_GMSH_PYTHON=<python that has them>.")
+  endif()
+  foreach(step ${ASR_SDM_STEPS})
+    get_filename_component(stem ${step} NAME_WE)
+    set(outs ${ASR_SDM_CAD_GEN}/${stem}.obj ${ASR_SDM_CAD_GEN}/${stem}.png ${ASR_SDM_CAD_GEN}/${stem}.stl)
+    add_custom_command(
+      OUTPUT ${outs}
+      COMMAND ${CMAKE_COMMAND} -E make_directory ${ASR_SDM_CAD_GEN}
+      COMMAND ${ASR_SDM_GMSH_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/tools/step2obj.py ${step} ${ASR_SDM_CAD_GEN}
+              --frames ${ASR_SDM_FRAMES} --hidden ${ASR_SDM_HIDDEN}
+      DEPENDS ${step} ${CMAKE_CURRENT_SOURCE_DIR}/tools/step2obj.py ${ASR_SDM_FRAMES} ${ASR_SDM_HIDDEN}
+      COMMENT "Tessellating ${stem}.stp into a textured OBJ"
+      VERBATIM
+    )
+    list(APPEND ASR_SDM_CAD_OUTPUTS ${outs})
+  endforeach()
+  set(ASR_SDM_COPY_CAD COMMAND ${CMAKE_COMMAND} -E copy ${ASR_SDM_CAD_OUTPUTS} ${ASR_SDM_GEN}/data/asr_sdm/meshes)
+endif()
 
 add_custom_command(
   OUTPUT ${ASR_SDM_URDF}
@@ -27,11 +66,13 @@ add_custom_command(
   OUTPUT ${ASR_SDM_SCN} ${ASR_SDM_STAMP}
   # Start clean, so meshes whose STL was removed do not linger and get installed.
   COMMAND ${CMAKE_COMMAND} -E rm -rf ${ASR_SDM_GEN}/data
-  COMMAND ${CMAKE_COMMAND} -E make_directory ${ASR_SDM_GEN}/data/asr_sdm ${ASR_SDM_GEN}/scenarios
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${ASR_SDM_GEN}/data/asr_sdm/meshes ${ASR_SDM_GEN}/scenarios
+  ${ASR_SDM_COPY_CAD}
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/asr_sdm_urdf2scn.py
           ${ASR_SDM_URDF} ${ASR_SDM_SRC}/meshes ${ASR_SDM_GEN}/data/asr_sdm ${ASR_SDM_SCN}
   COMMAND ${CMAKE_COMMAND} -E touch ${ASR_SDM_STAMP}
   DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/asr_sdm_urdf2scn.py ${ASR_SDM_URDF} ${ASR_SDM_STLS}
+          ${ASR_SDM_CAD_OUTPUTS}
   COMMENT "Generating asr_sdm OBJ meshes and asr_sdm.scn"
   VERBATIM
 )
@@ -59,6 +100,7 @@ install(
   DESTINATION share/${PROJECT_NAME}
   REGEX "/scenarios/asr_sdm\\.scn$" EXCLUDE
   REGEX "/data/asr_sdm/meshes/.*\\.obj$" EXCLUDE
+  REGEX "/data/asr_sdm/cad$" EXCLUDE
   REGEX "/data/wreck$" EXCLUDE
 )
 install(
