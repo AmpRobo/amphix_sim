@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Front-unit following with measured joint angles and torque-limited AmphiX drives."""
+
+from math import atan2, cos, hypot, isfinite, remainder, sin, tau
+import signal
+from threading import Event
+from time import monotonic
+
+import numpy as np
+import rclpy
+from geometry_msgs.msg import Twist
+from nav_msgs.msg import Odometry
+from rclpy.node import Node
+from rclpy.signals import SignalHandlerOptions
+from sensor_msgs.msg import JointState
+
+
+BODY = [f'asr_sdm/joint_joint_unit_{parts}__{i}' for i in range(3)
+        for parts in ('a__joint_unit_cross', 'cross__joint_unit_b')]
+ROTORS = [f'asr_sdm/joint_screwdrive_segment_0__screw_rotor_{side}_0__{i}'
+          for i in range(4) for side in ('left', 'right')]
+LENGTH = 0.301  # spacing of consecutive joint pairs in the ASR-SDM URDF (m)
+LEAD = 0.012566  # m/rad, magnitude of axial_thrust.lead
+PERIOD = 0.02
+TIMEOUT = 0.3
+
+
+def follow(speed, pitch_rate, yaw_rate, angles, rates, twist):
+    """Return six joint rates and four desired/measured axial speeds, head to tail."""
+    # FrontUnitFollowingController3D, expressed in each successive body frame.
+    # Twist rates are already body components, not world Euler angle derivatives.
+    speed = min(max(speed, 0.0), 0.25)
+    # Apply head-rate feedback before limiting curvature. Never increase the
+    # commanded forward speed to achieve a turn, especially near a stop.
+    # A grade change pitches the entire vehicle. Without a pitch request,
+    # straighten the chain rather than bending it against the support plane.
+    if pitch_rate != 0.:
+        pitch_rate += 0.25 * (pitch_rate - twist[4])
+    yaw_rate += 0.25 * (yaw_rate - twist[5])
+    scale = min(1.0, min(0.35, 3.5 * speed) / max(hypot(pitch_rate, yaw_rate), 1e-9))
+
+    # Rows are desired and measured twists. The second row reconstructs the
+    # downstream speeds from odometry and encoder rates, not commanded motion.
+    velocity = np.array([[speed, 0., 0.], twist[:3]])
+    omega = np.array([[0., pitch_rate * scale, yaw_rate * scale], twist[3:]])
+    axial = [velocity[:, 0].copy()]
+    targets = []
+    for j in range(0, 6, 2):
+        yaw, pitch = angles[j:j + 2]
+        cy, sy, cp, sp = cos(yaw), sin(yaw), cos(pitch), sin(pitch)
+        # Physical angles are positive about +Z then +Y (negative of the
+        # reference controller's theta). Rows transform by Rz(yaw) Ry(pitch).
+        rotation = np.array([[cy * cp, -sy, cy * sp], [sy * cp, cy, sy * sp], [-sp, 0., cp]])
+        # v_rear = v_front - L * omega x ex. The first joint pair is
+        # centered 0.235 m behind the base_link odometry origin.
+        distance = 0.235 if j == 0 else LENGTH
+        velocity[:, 1] -= distance * omega[:, 2]
+        velocity[:, 2] += distance * omega[:, 1]
+        velocity = velocity @ rotation
+        omega = omega @ rotation
+        axial.append(velocity[:, 0].copy())
+
+        # (8.36-8.40): cancel transverse velocity at the next segment's
+        # midpoint. Projected yaw and pitch columns in its frame are cos(p) ez
+        # and ey, so the damped least-squares normal matrix is diagonal.
+        yaw_dot = (2 * velocity[0, 1] / LENGTH - omega[0, 2]) * cp / (cp * cp + 0.02**2)
+        pitch_dot = (-2 * velocity[0, 2] / LENGTH - omega[0, 1]) / (1 + 0.02**2)
+        for angle, rate in zip((yaw, pitch), (yaw_dot, pitch_dot)):
+            rate = max((-1.0 - angle) / PERIOD, min((1.0 - angle) / PERIOD, rate))
+            targets.append(max(-2., min(2., rate)))
+        yaw_rates = np.array([targets[j], rates[j]])
+        omega[:, 0] -= sp * yaw_rates
+        omega[:, 1] += [targets[j + 1], rates[j + 1]]
+        omega[:, 2] += cp * yaw_rates
+    return targets, np.array(axial).T
+
+
+class HeadFollowing(Node):
+    def __init__(self):
+        super().__init__('asr_sdm_head_following')
+        self.command = (0., 0., 0.)
+        self.line = None
+        self.cmd_time = self.odom_time = self.joint_time = -float('inf')
+        self.pub = self.create_publisher(JointState, 'servo_setpoints', 1)
+        self.create_subscription(Twist, 'cmd_vel', self.on_command, 1)
+        self.create_subscription(Odometry, 'odometry', self.on_odom, 1)
+        self.create_subscription(JointState, 'joint_states', self.on_joints, 1)
+        # Follow ROS time for control, but measure input freshness with monotonic wall time.
+        self.create_timer(PERIOD, self.control)
+
+    def on_command(self, msg):
+        cmd = (msg.linear.x, msg.angular.y, msg.angular.z)
+        self.command = cmd if all(map(isfinite, cmd)) else (0., 0., 0.)
+        self.cmd_time = monotonic()
+
+    def on_odom(self, msg):
+        v, w = msg.twist.twist.linear, msg.twist.twist.angular
+        self.twist = (v.x, v.y, v.z, w.x, w.y, w.z)
+        p, q = msg.pose.pose.position, msg.pose.pose.orientation
+        if not all(map(isfinite, (*self.twist, p.x, p.y, q.w, q.x, q.y, q.z))):
+            self.odom_time = -float('inf')
+            return
+        self.x, self.y = p.x, p.y
+        # The upright URDF frame is rotated by pi about X in world_ned.
+        self.roll = atan2(-2*(q.w*q.x + q.y*q.z), 2*(q.x*q.x + q.y*q.y) - 1)
+        self.heading = atan2(2*(q.w*q.z + q.x*q.y), 1 - 2*(q.y*q.y + q.z*q.z))
+        self.odom_time = monotonic()
+
+    def on_joints(self, msg):
+        try:
+            indices = [msg.name.index(name) for name in BODY]
+            self.angles = [msg.position[i] for i in indices]
+            self.rates = [msg.velocity[i] for i in indices]
+        except (ValueError, IndexError):
+            self.joint_time = -float('inf')
+            return
+        self.joint_time = monotonic() if all(map(isfinite, self.angles + self.rates)) else -float('inf')
+
+    def control(self):
+        velocities = [0.] * 14
+        oldest = min(self.cmd_time, self.odom_time, self.joint_time)
+        speed, pitch, yaw = self.command
+        if speed <= 0 or monotonic() - oldest >= TIMEOUT:
+            self.line = None
+        else:
+            if pitch or yaw:
+                self.line = None
+            else:
+                # Hold the line through the start of this straight command, not
+                # world X. Positive base yaw decreases heading in world_ned.
+                if self.line is None:
+                    self.line = self.x, self.y, self.heading
+                x0, y0, heading = self.line
+                cross_track = (self.y-y0)*cos(heading) - (self.x-x0)*sin(heading)
+                course = heading - atan2(cross_track, 0.65)  # look ahead about two segments
+                yaw = 0.65 * remainder(self.heading - course, tau)
+            joints, (desired, measured) = follow(speed, pitch, yaw, self.angles, self.rates, self.twist)
+            # Free advance plus axial speed feedback. Each pair counter-rotates;
+            # slip, motor torque and contact determine actual acceleration.
+            screw = np.clip((desired + 0.5 * (desired - measured)) / LEAD, -20.94, 20.94)
+            # Opposite leads: a common speed bias generates roll torque without
+            # changing the pair's mean advance. Keep both drives within limits.
+            bias = max(-4., min(4., -10.*self.roll - 0.7*self.twist[3]))
+            velocities = joints
+            for w in screw:
+                trim = max(-abs(w), min(abs(w), bias))
+                velocities.extend(max(-20.94, min(20.94, float(u + trim))) for u in (w, -w))
+        msg = JointState(name=BODY + ROTORS, velocity=velocities)
+        msg.header.stamp = self.get_clock().now().to_msg()
+        self.pub.publish(msg)
+
+
+if __name__ == '__main__':
+    # Finish the current callback before shutting down the ROS context.
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    stop = Event()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: stop.set())
+    node = HeadFollowing()
+    try:
+        while not stop.is_set():
+            rclpy.spin_once(node, timeout_sec=0.1)
+        node.pub.publish(JointState(name=BODY + ROTORS, velocity=[0.] * 14))
+    finally:
+        node.destroy_node()
+        rclpy.try_shutdown()

@@ -5,7 +5,7 @@ Installation
 Requirements
 ============
 
-The *Amphix* library requires a **modern multi-core processor** to run the physics calculations in realtime. A **powerful GPU** with the support for **OpenGL 4.3 or higher** is required to run graphical simulations. If the GPU is not fulfilling the requirements it is still possible to run simulation in console mode, with limitted functionality.
+The *Amphix* library requires a **modern multi-core processor** to run the physics calculations in realtime. A **powerful GPU** with the support for **OpenGL 4.3 or higher** is required to run graphical simulations. If the GPU is not fulfilling the requirements it is still possible to run simulation in console mode, with limited functionality.
 
 Dependencies
 ============
@@ -40,8 +40,8 @@ The following terminal commands are necessary to clone, build and install the li
  
 .. code-block:: console
     
-    $ git clone "https://github.com/patrykcieslak/stonefish.git"
-    $ cd amphix
+    $ git clone <repository-url> amphix
+    $ cd amphix/amphix_core
     $ mkdir build
     $ cd build
     $ cmake ..
@@ -49,12 +49,13 @@ The following terminal commands are necessary to clone, build and install the li
     $ sudo make install
 
 Building as a ROS 2 package
-==========================
+===========================
 
 The library is also a ROS 2 package called *amphix_core* (build type ``cmake``), which the *amphix_ros_wrapper* package depends on. Place the repository in the ``src`` folder of a ROS 2 workspace and build it with `colcon <https://colcon.readthedocs.io>`_. The dependencies listed above are installed by *rosdep*:
 
 .. code-block:: console
 
+    $ sudo apt install python3-gmsh  # ASR-SDM STEP models; not available via rosdep
     $ rosdep install --from-paths src --ignore-src -y
     $ colcon build
     $ source install/setup.bash
@@ -64,7 +65,7 @@ Generating code documentation
 
 The following steps are needed to generate and open the documentation of the library code. It is assumed that `Doxygen <https://www.doxygen.nl>`_ is already installed in the system.
 
-1) Go to "amphix" directory.
+1) Go to "amphix_core" directory.
 2) ``$ doxygen doxygen``
 3) Open "docs/html/index.html".
 

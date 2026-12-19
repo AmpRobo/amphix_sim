@@ -18,6 +18,7 @@ set(CMAKE_CXX_STANDARD 17)
 # find dependencies
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(rosgraph_msgs REQUIRED)
 find_package(ament_index_cpp REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(geometry_msgs REQUIRED)
@@ -68,7 +69,8 @@ target_include_directories(amphix_ros_wrapper_interface SYSTEM PRIVATE ${PCL_INC
 target_compile_options(amphix_ros_wrapper_interface PRIVATE ${PCL_DEFINITIONS})
 target_link_libraries(amphix_ros_wrapper_interface PRIVATE ${PCL_LIBRARIES})
 ament_target_dependencies(amphix_ros_wrapper_interface PUBLIC
- rclcpp 
+ rclcpp
+ rosgraph_msgs
  ament_index_cpp 
  std_srvs
  geometry_msgs
@@ -85,6 +87,7 @@ ament_export_libraries(amphix_ros_wrapper_interface)
 ament_export_include_directories(include)
 ament_export_dependencies(
   rclcpp
+  rosgraph_msgs
   ament_index_cpp
   std_srvs
   geometry_msgs

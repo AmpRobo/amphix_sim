@@ -13,6 +13,7 @@
   
   <depend>amphix_core</depend>
   <depend>rclcpp</depend>
+  <depend>rosgraph_msgs</depend>
   <depend>ament_index_cpp</depend>
   <depend>std_srvs</depend>
   <depend>geometry_msgs</depend>

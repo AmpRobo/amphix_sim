@@ -33,7 +33,11 @@
 		<material name="Rock" density="3000.0" restitution="0.2"/>
 		<material name="Aluminium" density="2710.0" restitution="0.2"/>
 		<material name="Steel" density="7850.0" restitution="0.2"/>
+		<!-- ScrewDrive supplies traction on both the seabed and the steel wreck. -->
+		<material name="ScrewProxy" density="2710.0" restitution="0.0"/>
 		<friction_table>
+			<friction material1="Rock" material2="ScrewProxy" static="0" dynamic="0"/>
+			<friction material1="Steel" material2="ScrewProxy" static="0" dynamic="0"/>
 			<friction material1="Neutral" material2="Neutral" static="0.5" dynamic="0.2"/>
 			<friction material1="Neutral" material2="Rock" static="0.2" dynamic="0.1"/>
 			<friction material1="Neutral" material2="Aluminium" static="0.1" dynamic="0.02"/>

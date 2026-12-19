@@ -93,36 +93,9 @@ ROS2SimulationManager::~ROS2SimulationManager()
 {
 }
 
-uint64_t ROS2SimulationManager::GetSimulationClock() const
-{
-    rclcpp::Time now = nh_->get_clock()->now(); // Using nh_->get_clock()->now() is WRONG beacause use_sim_time will not work!
-    return now.nanoseconds()/1000;
-}
-
 bool ROS2SimulationManager::IsScenarioLoaded() const
 {
     return scenarioLoaded_;
-}
-
-void ROS2SimulationManager::SimulationClockSleep(uint64_t us)
-{
-    // After Ctrl+C the ROS context is shut down while the simulation thread is still running,
-    // and rclcpp throws when asked to sleep on an invalid context. Fall back to a plain sleep then.
-    auto context = nh_->get_node_base_interface()->get_context();
-    if (context->is_valid())
-    {
-        rclcpp::Duration duration(0, (uint32_t)us*1000);
-        try
-        {
-            nh_->get_clock()->sleep_for(duration, context);
-            return;
-        }
-        catch (const std::runtime_error&)
-        {
-            // Context was shut down between the check and the sleep
-        }
-    }
-    SimulationManager::SimulationClockSleep(us);
 }
 
 std::unordered_map<std::string, rclcpp::ServiceBase::SharedPtr>& ROS2SimulationManager::GetServices()
@@ -229,7 +202,9 @@ void ROS2SimulationManager::DestroyScenario()
 	
 void ROS2SimulationManager::SimulationStepCompleted(Scalar timeStep)
 {
-    (void)timeStep; // Suppress warning
+    (void)timeStep;
+    // AmphiX paces physics independently of ROS time. Never wait for our own /clock.
+    interface_->PublishClock(GetSimulationTime());
 
     ////////////////////////////////////////SENSORS//////////////////////////////////////////////
     unsigned int id = 0;
@@ -415,7 +390,7 @@ void ROS2SimulationManager::SimulationStepCompleted(Scalar timeStep)
     for(size_t i=0; i<rosRobots_.size(); ++i)
     {
         if(rosRobots_[i]->publishBaseLinkTransform_)
-            interface_->PublishTF(tf_, rosRobots_[i]->robot_->GetTransform(), nh_->get_clock()->now(), "world_ned", rosRobots_[i]->robot_->GetName() + "/base_link");
+            interface_->PublishTF(tf_, rosRobots_[i]->robot_->GetTransform(), interface_->GetSimulationStamp(), "world_ned", rosRobots_[i]->robot_->GetName() + "/base_link");
     }
     
     //////////////////////////////////////SERVOS(JOINTS)/////////////////////////////////////////
@@ -426,7 +401,7 @@ void ROS2SimulationManager::SimulationStepCompleted(Scalar timeStep)
             unsigned int aID = 0;
             Actuator* actuator;
             sensor_msgs::msg::JointState msg;
-            msg.header.stamp = nh_->get_clock()->now();
+            msg.header.stamp = interface_->GetSimulationStamp();
             msg.header.frame_id = rosRobots_[i]->robot_->GetName();
             
             while((actuator = rosRobots_[i]->robot_->GetActuator(aID++)) != nullptr && actuator->GetType() == ActuatorType::JOINT)
@@ -451,7 +426,7 @@ void ROS2SimulationManager::SimulationStepCompleted(Scalar timeStep)
             unsigned int aID = 0;
             Actuator* actuator;
             sensor_msgs::msg::JointState msg;
-            msg.header.stamp = nh_->get_clock()->now();
+            msg.header.stamp = interface_->GetSimulationStamp();
             msg.header.frame_id = rosRobots_[i]->robot_->GetName();
             
             while((actuator = rosRobots_[i]->robot_->GetActuator(aID++)) != nullptr && actuator->GetType() == ActuatorType::JOINT)
@@ -476,7 +451,7 @@ void ROS2SimulationManager::SimulationStepCompleted(Scalar timeStep)
             unsigned int aID = 0;
             Actuator* actuator;
             sensor_msgs::msg::JointState msg;
-            msg.header.stamp = nh_->get_clock()->now();
+            msg.header.stamp = interface_->GetSimulationStamp();
             msg.header.frame_id = rosRobots_[i]->robot_->GetName();
             
             while((actuator = rosRobots_[i]->robot_->GetActuator(aID++)) != nullptr && actuator->GetType() == ActuatorType::LINK)
@@ -503,7 +478,7 @@ void ROS2SimulationManager::SimulationStepCompleted(Scalar timeStep)
             unsigned int thID = 0;
             Actuator* actuator;
             amphix_ros_wrapper::msg::ThrusterState msg;
-            msg.header.stamp = nh_->get_clock()->now();
+            msg.header.stamp = interface_->GetSimulationStamp();
             msg.header.frame_id = rosRobots_[i]->robot_->GetName();
             msg.setpoint.resize(rosRobots_[i]->thrusterSetpoints_.size());
             msg.rpm.resize(rosRobots_[i]->thrusterSetpoints_.size());
@@ -567,7 +542,7 @@ void ROS2SimulationManager::SimulationStepCompleted(Scalar timeStep)
                         if(it != pubs_.end())
                         {
                             geometry_msgs::msg::WrenchStamped msg;
-                            msg.header.stamp = nh_->get_clock()->now();
+                            msg.header.stamp = interface_->GetSimulationStamp();
                             msg.header.frame_id = push->GetName();
                             msg.wrench.force.x = push->GetForce();
                             std::static_pointer_cast<rclcpp::Publisher<geometry_msgs::msg::WrenchStamped>>(it->second)->publish(msg);
@@ -586,7 +561,7 @@ void ROS2SimulationManager::SimulationStepCompleted(Scalar timeStep)
                         if(it != pubs_.end())
                         {
                             geometry_msgs::msg::WrenchStamped msg;
-                            msg.header.stamp = nh_->get_clock()->now();
+                            msg.header.stamp = interface_->GetSimulationStamp();
                             msg.header.frame_id = th->GetName();
                             msg.wrench.force.x = th->GetThrust();
                             msg.wrench.torque.x = th->GetTorque();
@@ -598,7 +573,7 @@ void ROS2SimulationManager::SimulationStepCompleted(Scalar timeStep)
                         {
                             //Publish propeller rotation for visualization
                             sensor_msgs::msg::JointState msg;
-                            msg.header.stamp = nh_->get_clock()->now();
+                            msg.header.stamp = interface_->GetSimulationStamp();
                             msg.header.frame_id = th->GetName();
                             msg.name.push_back(th->GetName()+"/propeller");
                             msg.position.push_back(th->GetAngle());  
@@ -618,7 +593,7 @@ void ROS2SimulationManager::SimulationStepCompleted(Scalar timeStep)
                         if(it != pubs_.end())
                         {
                             geometry_msgs::msg::WrenchStamped msg;
-                            msg.header.stamp = nh_->get_clock()->now();
+                            msg.header.stamp = interface_->GetSimulationStamp();
                             msg.header.frame_id = th->GetName();
                             msg.wrench.force.x = th->GetThrust();
                             msg.wrench.torque.x = th->GetTorque();
@@ -630,7 +605,7 @@ void ROS2SimulationManager::SimulationStepCompleted(Scalar timeStep)
                         {
                             //Publish propeller rotation for visualization
                             sensor_msgs::msg::JointState msg;
-                            msg.header.stamp = nh_->get_clock()->now();
+                            msg.header.stamp = interface_->GetSimulationStamp();
                             msg.header.frame_id = th->GetName();
                             msg.name.push_back(th->GetName()+"/propeller");
                             msg.position.push_back(th->GetAngle()/Scalar(100)); // Scaled for visualisation 
@@ -652,7 +627,7 @@ void ROS2SimulationManager::SimulationStepCompleted(Scalar timeStep)
                         if(it != pubs_.end())
                         {
                             geometry_msgs::msg::WrenchStamped msg;
-                            msg.header.stamp = nh_->get_clock()->now();
+                            msg.header.stamp = interface_->GetSimulationStamp();
                             msg.header.frame_id = prop->GetName();
                             msg.wrench.force.x = prop->GetThrust();
                             msg.wrench.torque.x = prop->GetTorque();
@@ -782,7 +757,7 @@ void ROS2SimulationManager::SimulationStepCompleted(Scalar timeStep)
             size_t lID = 0;
             SolidEntity* link;
             amphix_ros_wrapper::msg::DebugPhysics msg;
-            msg.header.stamp = nh_->get_clock()->now();
+            msg.header.stamp = interface_->GetSimulationStamp();
             
             auto debugPub = std::static_pointer_cast<rclcpp::Publisher<amphix_ros_wrapper::msg::DebugPhysics>>(
                 pubs_.at(r->GetName() + "/debug/physics")
@@ -872,7 +847,7 @@ void ROS2SimulationManager::ColorCameraImageReady(ColorCamera* cam)
 {
     //Fill in the image message
     sensor_msgs::msg::Image::SharedPtr img = cameraMsgPrototypes_[cam->GetName()].first;
-    img->header.stamp = nh_->get_clock()->now();
+    img->header.stamp = interface_->GetSimulationStamp();
     memcpy(img->data.data(), (uint8_t*)cam->GetImageDataPointer(), img->step * img->height);
 
     //Fill in the info message
@@ -888,7 +863,7 @@ void ROS2SimulationManager::DepthCameraImageReady(DepthCamera* cam)
 {
     //Fill in the image message
     sensor_msgs::msg::Image::SharedPtr img = cameraMsgPrototypes_[cam->GetName()].first;
-    img->header.stamp = nh_->get_clock()->now();
+    img->header.stamp = interface_->GetSimulationStamp();
     memcpy(img->data.data(), (float*)cam->GetImageDataPointer(), img->step * img->height);
 
     //Fill in the info message
@@ -904,7 +879,7 @@ void ROS2SimulationManager::ThermalCameraImageReady(ThermalCamera* cam)
 {
     //Fill in the image message
     sensor_msgs::msg::Image::SharedPtr img = std::get<0>(dualImageCameraMsgPrototypes_[cam->GetName()]);
-    img->header.stamp = nh_->get_clock()->now();
+    img->header.stamp = interface_->GetSimulationStamp();
     memcpy(img->data.data(), (float*)cam->GetImageDataPointer(), img->step * img->height);
 
     //Fill in the info message
@@ -926,7 +901,7 @@ void ROS2SimulationManager::OpticalFlowCameraImageReady(OpticalFlowCamera* cam)
 {
     //Fill in the image message
     sensor_msgs::msg::Image::SharedPtr img = std::get<0>(dualImageCameraMsgPrototypes_[cam->GetName()]);
-    img->header.stamp = nh_->get_clock()->now();
+    img->header.stamp = interface_->GetSimulationStamp();
     memcpy(img->data.data(), (float*)cam->GetImageDataPointer(), img->step * img->height);
 
     //Fill in the info message
@@ -948,7 +923,7 @@ void ROS2SimulationManager::SegmentationCameraImageReady(SegmentationCamera* cam
 {
     //Fill in the image message
     sensor_msgs::msg::Image::SharedPtr img = std::get<0>(dualImageCameraMsgPrototypes_[cam->GetName()]);
-    img->header.stamp = nh_->get_clock()->now();
+    img->header.stamp = interface_->GetSimulationStamp();
     memcpy(img->data.data(), (uint16_t*)cam->GetImageDataPointer(), img->step * img->height);
 
     //Fill in the info message
@@ -980,7 +955,7 @@ void ROS2SimulationManager::FLSScanReady(FLS* fls)
 {
     //Fill in the data message
     sensor_msgs::msg::Image::SharedPtr img = sonarMsgPrototypes_[fls->GetName()].first;
-    img->header.stamp = nh_->get_clock()->now();
+    img->header.stamp = interface_->GetSimulationStamp();
     memcpy(img->data.data(), fls->GetImageDataPointer(), img->step * img->height);
 
     //Fill in the display message
@@ -998,7 +973,7 @@ void ROS2SimulationManager::SSSScanReady(SSS* sss)
 {
     //Fill in the data message
     sensor_msgs::msg::Image::SharedPtr img = sonarMsgPrototypes_[sss->GetName()].first;
-    img->header.stamp = nh_->get_clock()->now();
+    img->header.stamp = interface_->GetSimulationStamp();
     memcpy(img->data.data(), sss->GetImageDataPointer(), img->step * img->height);
 
     //Fill in the display message
@@ -1015,7 +990,7 @@ void ROS2SimulationManager::MSISScanReady(MSIS* msis)
 {
     //Fill in the data message
     sensor_msgs::msg::Image::SharedPtr img = sonarMsgPrototypes_[msis->GetName()].first;
-    img->header.stamp = nh_->get_clock()->now();
+    img->header.stamp = interface_->GetSimulationStamp();
     memcpy(img->data.data(), msis->GetImageDataPointer(), img->step * img->height);
 
     //Fill in the display message

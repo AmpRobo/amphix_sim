@@ -29,7 +29,7 @@ git clone <repository-url> amphix
 ./amphix/setup-dev-env.sh
 ```
 
-`setup-dev-env.sh` installs the build tools, the `amphix_core` libraries (OpenGL, SDL2, Freetype, GLM), ROS 2 Jazzy and the `amphix_ros_wrapper` dependencies, then runs `rosdep install` for both packages. Options:
+`setup-dev-env.sh` installs the build tools, the `amphix_core` libraries (OpenGL, SDL2, Freetype, GLM), ROS 2 Jazzy and the `amphix_ros_wrapper` dependencies, then runs `rosdep install` for all three packages. It also installs `python3-gmsh` for ASR-SDM CAD meshes. Options:
 
 - `--no-ros`: only install what `amphix_core` needs
 - `--docs`: also install Doxygen and a Sphinx virtual environment in `.venv/`
@@ -55,7 +55,7 @@ source install/setup.bash
 
 ### Example scenarios
 
-Start one of the scenarios bundled in `amphix_scenarios`:
+Start one of the scenarios bundled in `amphix_scenarios`. The BlueROV2 examples below require [additional meshes](amphix_scenarios/README.md#usage). For ASR-SDM, see [head following](amphix_scenarios/README.md#head-following) and [ROS 2 commands](amphix_ros_wrapper/TOPICS.md#head-velocity).
 
 ```bash
 ros2 launch amphix_scenarios scenario.launch.py scenario:=bluerov2_tank.scn
@@ -69,6 +69,12 @@ ros2 launch amphix_scenarios scenario.launch.py scenario:=bluerov2_tank.scn
 | `bluerov2_turbine.scn` | BlueROV2 next to a wind turbine |
 | `bluesim.scn` | BlueROV2 and BlueBoat together |
 | `blueboat_sea.scn` | Sonobot surface vehicle at sea |
+| `asr_sdm_test.scn` | ASR-SDM on dry ground |
+| `asr_sdm_water.scn` | ASR-SDM underwater |
+| `asr_sdm_wreck.scn` | ASR-SDM at the wreck site |
+| `asr_sdm_shore.scn` | ASR-SDM crossing the shoreline |
+
+### Scenario launch arguments
 
 Launch arguments (all optional):
 
@@ -76,8 +82,13 @@ Launch arguments (all optional):
 |---|---|---|
 | `scenario` | `bluerov2_tank.scn` | Scenario file in `amphix_scenarios/scenarios` |
 | `simulation_rate` | `100.0` | Physics steps per second |
-| `window_res_x`, `window_res_y` | `1280`, `720` | Window size in pixels |
-| `rendering_quality` | `high` | `low`, `medium` or `high`; lower it if the frame rate is low |
+| `window_res_x`, `window_res_y` | `1280`, `720` (`960`, `540` for ASR-SDM dry, water and shore) | Window size in pixels |
+| `rendering_quality` | `high` (`low` for ASR-SDM) | `low`, `medium` or `high`; lower it if the frame rate is low |
+| `head_following` | `false` | Enable the ASR-SDM head follower. |
+| `gamepad` | `false` | Start ASR-SDM gamepad control with the simulator |
+| `ballast_ratio` | `auto` | [Underwater trim](amphix_scenarios/DYNAMICS.md#underwater-trim): positive weight/buoyancy ratio or `off`. |
+| `cb_height` | `0.0` | Upward buoyancy offset in metres on the four non-rotating housings. Requires trim for nonzero values. |
+| `gamepad_device_id` | `0` | SDL game controller device index |
 
 For example:
 
@@ -130,6 +141,7 @@ CMake options:
 
 ## Documentation
 
+- ASR-SDM: [controls and scenes](amphix_scenarios/README.md#asr_sdm), [topics and simulation time](amphix_ros_wrapper/TOPICS.md), [dynamics](amphix_scenarios/DYNAMICS.md) and [plugins](amphix_scenarios/plugins/README.md).
 - User guide (Sphinx): install the tools with `./setup-dev-env.sh --no-ros --docs`, then run `make -C docs html SPHINXBUILD=../.venv/bin/sphinx-build` and open `docs/_build/html/index.html`.
 - API reference (Doxygen): run `doxygen doxygen` inside `amphix_core/` and open `amphix_core/docs/html/index.html`.
 

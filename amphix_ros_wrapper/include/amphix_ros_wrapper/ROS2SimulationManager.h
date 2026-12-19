@@ -119,8 +119,6 @@ namespace amphix
 
         void AddROS2Robot(std::unique_ptr<ROS2Robot> robot);
         bool RespawnROS2Robot(const std::string& robotName, const Transform& origin);
-        void SimulationClockSleep(uint64_t us);
-        uint64_t GetSimulationClock() const;
         bool IsScenarioLoaded() const;
         std::unordered_map<std::string, rclcpp::ServiceBase::SharedPtr>& GetServices();
         std::unordered_map<std::string, rclcpp::PublisherBase::SharedPtr>& GetPublishers();

@@ -14,6 +14,8 @@
   <xacro:property name="SERVO_UPPER" value="1.0"/>
   <xacro:property name="SERVO_EFFORT" value="4.0"/>
   <xacro:property name="SERVO_VELOCITY" value="4.82"/>
+  <!-- AmphiX 原生关节支持黏性阻尼 (N·m·s/rad)，不额外假设库仑摩擦。 -->
+  <xacro:property name="SERVO_DAMPING" value="0.06"/>
 
   <!-- 螺旋转子：缺少实际电机型号时采用的初始仿真值。 -->
   <!-- 20.943951 rad/s = 200 rpm；0.10 N·m 仅为保守仿真上限。 -->
@@ -28,7 +30,7 @@
     <!-- 每个节段的主体和两个螺旋转子。 -->
     <!-- 质量：每节（主体 + 2 个转子）共 1.7 kg，按各自近似圆柱体积分配：
          主体 r=0.03 h=0.1855 → 1.0150 kg；每个转子 r=0.047 h=0.0255 → 0.3425 kg。
-         惯量：按同尺寸实心均质圆柱计算（Iaxis = m r²/2，Iperp = m(3r²+h²)/12），质心沿用原 CAD 值。 -->
+         惯量：按同尺寸实心均质圆柱计算（Iaxis = m r²/2，Iperp = m(3r²+h²)/12），主体质心包含等效配重偏移。 -->
         <link name="screwdrive_segment_${idx}">
             <collision>
               
@@ -39,8 +41,9 @@
             </collision>
             <inertial>
               <mass value="1.0150" />
-              <origin rpy="0 0 0" xyz="-6.77842e-05 0.000168756 0.0781638" />
-              <inertia ixx="3.139040e-03" ixy="0" ixz="0" iyy="3.139040e-03" iyz="0" izz="4.567691e-04" />
+              <!-- 等效下置配重：主体局部 +X 向上，重心比转轴低 10 mm。质量与重心处惯量不变。 -->
+              <origin rpy="0 0 0" xyz="-0.010 0.000168756 0.0781638" />
+              <inertia ixx="3.138909e-03" ixy="0" ixz="0" iyy="3.138909e-03" iyz="0" izz="4.567500e-04" />
             </inertial>
           <visual><origin rpy="0 0 0" xyz="0 0 0" /><geometry><mesh filename="package://amphix_scenarios/data/asr_sdm/meshes/screwdrive_segment_0.stl" /></geometry><material name="mat_screwdrive_segment_${idx}"><color rgba="0.678431 0.709804 0.741176 1" /></material></visual></link>
         <link name="screw_rotor_left_${idx}">
@@ -54,7 +57,7 @@
             <inertial>
               <mass value="0.3425" />
               <origin rpy="-2.98023224e-08 0 0" xyz="0.0 0.0 0.0" />
-              <inertia ixx="2.076920e-04" ixy="0" ixz="0" iyy="2.076920e-04" iyz="0" izz="3.782678e-04" />
+              <inertia ixx="2.077048e-04" ixy="0" ixz="0" iyy="2.077048e-04" iyz="0" izz="3.782913e-04" />
             </inertial>
           <visual><origin rpy="0 0 0" xyz="0 0 0" /><geometry><mesh filename="package://amphix_scenarios/data/asr_sdm/meshes/screw_rotor_left_0.stl" /></geometry><material name="mat_screw_rotor_left_${idx}"><color rgba="0.678431 0.709804 0.741176 1" /></material></visual></link>
         <link name="screw_rotor_right_${idx}">
@@ -68,7 +71,7 @@
             <inertial>
               <mass value="0.3425" />
               <origin rpy="0 0 0" xyz="0.0 0.0 0.0" />
-              <inertia ixx="2.076920e-04" ixy="0" ixz="0" iyy="2.076920e-04" iyz="0" izz="3.782678e-04" />
+              <inertia ixx="2.077048e-04" ixy="0" ixz="0" iyy="2.077048e-04" iyz="0" izz="3.782913e-04" />
             </inertial>
           <visual><origin rpy="0 0 0" xyz="0 0 0" /><geometry><mesh filename="package://amphix_scenarios/data/asr_sdm/meshes/screw_rotor_right_0.stl" /></geometry><material name="mat_screw_rotor_right_${idx}"><color rgba="0.678431 0.709804 0.741176 1" /></material></visual></link>
         <joint name="joint_screwdrive_segment_0__screw_rotor_left_0__${idx}" type="continuous">
@@ -97,12 +100,12 @@
                 <mass value="0.2283" />
                 <origin rpy="0 0 0" xyz="-0.000354695736 -0.0000183839643 0.0219250269" />
                 <inertia
-                  ixx="1.004205e-04"
+                  ixx="1.004377e-04"
                   ixy="0"
                   ixz="0"
-                  iyy="1.004205e-04"
+                  iyy="1.004377e-04"
                   iyz="0"
-                  izz="9.598370e-05" />
+                  izz="9.600015e-05" />
               </inertial>
               <visual>
                 <origin rpy="0 0 0" xyz="0 0 0" />
@@ -120,12 +123,12 @@
                 <mass value="0.0435" />
                 <origin rpy="0 0 0" xyz="0.000313986224 -0.018982444334 0.019003452419" />
                 <inertia
-                  ixx="1.013609e-05"
+                  ixx="1.014115e-05"
                   ixy="0"
                   ixz="0"
-                  iyy="9.586957e-06"
+                  iyy="9.591750e-06"
                   iyz="0"
-                  izz="1.013609e-05" />
+                  izz="1.014115e-05" />
               </inertial>
               <visual>
                 <origin rpy="0 0 0" xyz="0 0 0" />
@@ -143,12 +146,12 @@
                 <mass value="0.2283" />
                 <origin rpy="0 0 0" xyz="-0.0169779299 0.000139808905 -0.0186162548" />
                 <inertia
-                  ixx="9.598370e-05"
+                  ixx="9.600015e-05"
                   ixy="0"
                   ixz="0"
-                  iyy="1.016257e-04"
+                  iyy="1.016432e-04"
                   iyz="0"
-                  izz="1.016257e-04" />
+                  izz="1.016432e-04" />
               </inertial>
               <visual>
                 <origin rpy="0 0 0" xyz="0 0 0" />
@@ -171,6 +174,7 @@
                 <origin rpy="-1.5707963267948966 0 -1.5707963267948966" xyz="-0.0190035 -8.38634e-05 0.0392499" />
                 <axis xyz="0 0 1" />
                 <limit effort="${SERVO_EFFORT}" lower="${SERVO_LOWER}" upper="${SERVO_UPPER}" velocity="${SERVO_VELOCITY}" />
+                <dynamics damping="${SERVO_DAMPING}"/>
               </joint>
             <joint name="joint_joint_unit_cross__joint_unit_b__${idx}" type="revolute">
                 <parent link="joint_unit_cross_${idx}" />
@@ -178,6 +182,7 @@
                 <origin rpy="-1.5707963267948968 0 1.5707963267948966" xyz="-0.018332 -0.03796 0.018873" />
                 <axis xyz="0 0 1" />
                 <limit effort="${SERVO_EFFORT}" lower="${SERVO_LOWER}" upper="${SERVO_UPPER}" velocity="${SERVO_VELOCITY}" />
+                <dynamics damping="${SERVO_DAMPING}"/>
               </joint>
     </xacro:if>
 
