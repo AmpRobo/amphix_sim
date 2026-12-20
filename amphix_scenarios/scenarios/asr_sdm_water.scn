@@ -19,6 +19,7 @@
 		<material name="Neutral" density="1000.0" restitution="0.1"/>
 		<material name="Rock" density="3000.0" restitution="0.2"/>
 		<material name="Aluminium" density="2710.0" restitution="0.2"/>
+		<material name="Displacement" density="0" restitution="0"/>
 		<friction_table>
 			<friction material1="Neutral" material2="Neutral" static="0.5" dynamic="0.2"/>
 			<friction material1="Neutral" material2="Rock" static="0.2" dynamic="0.1"/>
@@ -33,8 +34,7 @@
 		<look name="sand" rgb="0.76 0.70 0.50" roughness="0.9"/>
 	</looks>
 
-	<!-- Seabed 3 m below the surface. The robot (8.3 kg, ~2.93 kg of displaced seawater)
-	     starts 2.5 m deep, sinks and rests on the seabed. -->
+	<!-- The neutrally buoyant robot starts 0.5 m above the seabed. -->
 	<static name="Seabed" type="plane">
 		<material name="Rock"/>
 		<look name="sand"/>
@@ -42,7 +42,7 @@
 	</static>
 
 	<!-- The URDF frame is +Z up; roll by pi so the robot sits upright in the NED world. -->
-	<include file="$(find amphix_scenarios)/scenarios/asr_sdm.scn">
+	<include file="$(find amphix_scenarios)/scenarios/asr_sdm_water_model.scn">
 		<arg name="vehicle_name" value="asr_sdm"/>
 		<arg name="position" value="0.0 0.0 2.5"/>
 		<arg name="orientation" value="3.14159 0.0 0.0"/>

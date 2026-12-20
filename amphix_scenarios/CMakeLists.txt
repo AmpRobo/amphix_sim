@@ -12,6 +12,12 @@ set(ASR_SDM_SRC ${CMAKE_CURRENT_SOURCE_DIR}/data/asr_sdm)
 set(ASR_SDM_GEN ${CMAKE_CURRENT_BINARY_DIR}/asr_sdm_gen)
 set(ASR_SDM_URDF ${ASR_SDM_GEN}/asr_sdm.urdf)
 set(ASR_SDM_SCN ${ASR_SDM_GEN}/scenarios/asr_sdm.scn)
+set(ASR_SDM_WATER_SCENES
+    ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/asr_sdm_water.scn
+    ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/asr_sdm_wreck.scn)
+set(ASR_SDM_WATER_MODELS
+    ${ASR_SDM_GEN}/scenarios/asr_sdm_water_model.scn
+    ${ASR_SDM_GEN}/scenarios/asr_sdm_wreck_model.scn)
 set(ASR_SDM_STAMP ${ASR_SDM_GEN}/meshes.stamp)
 file(GLOB ASR_SDM_STLS CONFIGURE_DEPENDS ${ASR_SDM_SRC}/meshes/*.stl)
 file(GLOB ASR_SDM_XACROS CONFIGURE_DEPENDS ${ASR_SDM_SRC}/urdf/*.xacro)
@@ -63,20 +69,20 @@ add_custom_command(
   VERBATIM
 )
 add_custom_command(
-  OUTPUT ${ASR_SDM_SCN} ${ASR_SDM_STAMP}
+  OUTPUT ${ASR_SDM_SCN} ${ASR_SDM_WATER_MODELS} ${ASR_SDM_STAMP}
   # Start clean, so meshes whose STL was removed do not linger and get installed.
   COMMAND ${CMAKE_COMMAND} -E rm -rf ${ASR_SDM_GEN}/data
   COMMAND ${CMAKE_COMMAND} -E make_directory ${ASR_SDM_GEN}/data/asr_sdm/meshes ${ASR_SDM_GEN}/scenarios
   ${ASR_SDM_COPY_CAD}
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/asr_sdm_urdf2scn.py
-          ${ASR_SDM_URDF} ${ASR_SDM_SRC}/meshes ${ASR_SDM_GEN}/data/asr_sdm ${ASR_SDM_SCN}
+          ${ASR_SDM_URDF} ${ASR_SDM_SRC}/meshes ${ASR_SDM_GEN}/data/asr_sdm ${ASR_SDM_SCN} ${ASR_SDM_WATER_SCENES}
   COMMAND ${CMAKE_COMMAND} -E touch ${ASR_SDM_STAMP}
   DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/asr_sdm_urdf2scn.py ${ASR_SDM_URDF} ${ASR_SDM_STLS}
-          ${ASR_SDM_CAD_OUTPUTS}
-  COMMENT "Generating asr_sdm OBJ meshes and asr_sdm.scn"
+          ${ASR_SDM_CAD_OUTPUTS} ${ASR_SDM_WATER_SCENES}
+  COMMENT "Generating asr_sdm OBJ meshes and robot definitions"
   VERBATIM
 )
-add_custom_target(asr_sdm_generated ALL DEPENDS ${ASR_SDM_SCN} ${ASR_SDM_STAMP})
+add_custom_target(asr_sdm_generated ALL DEPENDS ${ASR_SDM_SCN} ${ASR_SDM_WATER_MODELS} ${ASR_SDM_STAMP})
 
 # Wreck site of asr_sdm_wreck.scn: meshes, textures and ground truth are generated at
 # build time by tools/wreck_gen.py into data/wreck/; they are not kept in the source tree.
