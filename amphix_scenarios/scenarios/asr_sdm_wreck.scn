@@ -33,6 +33,7 @@
 		<material name="Rock" density="3000.0" restitution="0.2"/>
 		<material name="Aluminium" density="2710.0" restitution="0.2"/>
 		<material name="Steel" density="7850.0" restitution="0.2"/>
+		<material name="Displacement" density="0" restitution="0"/>
 		<friction_table>
 			<friction material1="Neutral" material2="Neutral" static="0.5" dynamic="0.2"/>
 			<friction material1="Neutral" material2="Rock" static="0.2" dynamic="0.1"/>
@@ -148,8 +149,8 @@
 	</static>
 
 	<!-- The URDF frame is +Z up: roll by pi to stand upright in NED, yaw -pi/2 to face west,
-	     towards the hull. Starts 0.5 m above the seabed and sinks onto it. -->
-	<include file="$(find amphix_scenarios)/scenarios/asr_sdm.scn">
+	     towards the hull. Starts neutrally buoyant 0.5 m above the seabed. -->
+	<include file="$(find amphix_scenarios)/scenarios/asr_sdm_wreck_model.scn">
 		<arg name="vehicle_name" value="asr_sdm"/>
 		<arg name="position" value="1.6 4.6 14.5"/>
 		<arg name="orientation" value="3.14159 0.0 -1.5708"/>

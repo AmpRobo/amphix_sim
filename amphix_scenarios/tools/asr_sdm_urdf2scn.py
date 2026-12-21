@@ -6,6 +6,7 @@ Generates, from the expanded URDF and its binary STL visual meshes:
   - <data_asr_sdm_dir>/meshes/physical/*.obj  low-poly physical meshes: the URDF
     collision cylinders, or the convex hull where the URDF has no collision
   - <out.scn>                                  the <robot> definition
+  - <scene>_model.scn for each optional water scene passed after <out.scn>
 
 Visual meshes made from CAD by tools/step2obj.py (<stem>.obj with its colour texture
 <stem>.png) must already be in <data_asr_sdm_dir>/meshes: they are used as they are, in
@@ -406,4 +407,34 @@ with open(out_path, 'w') as f:
 print(f'wrote {out_path}: {len(servo_joints)} body servos, {len(rotor_joints)} rotors')
 m = sum(v[0] for v in VOLUMES.values())
 b = sum(v[1] for v in VOLUMES.values()) * 1031.0
-print(f'total mass {m:.3f} kg, buoyancy (seawater) {b:.3f} kg')
+print(f'total mass {m:.3f} kg, mesh buoyancy (seawater) {b:.3f} kg')
+
+# Leave the standard model intact for dry land and custom scenes. For each
+# underwater scene, use its own density to trim every link independently.
+for scene in sys.argv[5:]:
+    density = float(ET.parse(scene).find('environment/ocean/water').get('density'))
+    model = ET.fromstring(''.join(out))
+    robot = model.find('robot')
+    identity = {'xyz': '0 0 0', 'rpy': '0 0 0'}
+    for link in robot.findall('base_link') + robot.findall('link'):
+        # Only the external mesh contributes mass, inertia, contacts and drag.
+        link.set('type', 'compound')
+        link.set('buoyant', 'true')
+        body = ET.Element('external_part', name='body', type='model', physics='submerged', buoyant='false')
+        body.extend(link[:])
+        link[:] = [body]
+        ET.SubElement(body, 'compound_transform', identity)
+
+        # The hidden, massless displacement box has V = m / rho and CB = CG.
+        mass = float(body.find('mass').get('value'))
+        side = (mass / density) ** (1 / 3)
+        box = ET.SubElement(link, 'internal_part', name='displacement', type='box', physics='floating')
+        ET.SubElement(box, 'dimensions', xyz=f'{side} {side} {side}')
+        ET.SubElement(box, 'origin', identity)
+        ET.SubElement(box, 'material', name='Displacement')
+        ET.SubElement(box, 'look', name='asr_sdm_gray')
+        ET.SubElement(box, 'compound_transform', body.find('cg').attrib)
+
+    filename = os.path.splitext(os.path.basename(scene))[0] + '_model.scn'
+    ET.indent(model, space='\t')
+    ET.ElementTree(model).write(os.path.join(os.path.dirname(out_path), filename), encoding='utf-8', xml_declaration=True)
