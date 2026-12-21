@@ -30,7 +30,7 @@
 namespace amphix
 {
     //! An enum designating a type of the link actuator.
-    enum class LinkActuatorType {PROPELLER, THRUSTER, VBS, LIGHT, RUDDER, SUCTION_CUP, PUSH, SIMPLE_THRUSTER, PLUGIN};
+    enum class LinkActuatorType {PROPELLER, THRUSTER, VBS, LIGHT, RUDDER, SUCTION_CUP, PUSH, SIMPLE_THRUSTER, PLUGIN, SCREW_DRIVE};
     
     class SolidEntity;
     
