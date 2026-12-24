@@ -706,6 +706,23 @@ bool ScenarioParser::ParseEnvironment(XMLElement* element)
         sm_->GetOcean()->SetParticles(particles);
         sm_->GetOcean()->SetParticlesSettings(particlesSettings);
 
+        //Caustics
+        if((item = ocean->FirstChildElement("caustics")) != nullptr)
+        {
+            bool caustics = true;
+            item->QueryAttribute("enabled", &caustics);
+            sm_->GetOcean()->SetCaustics(caustics);
+
+            Scalar intensity;
+            if(item->QueryAttribute("intensity", &intensity) == XML_SUCCESS)
+            {
+                if(intensity >= Scalar(0))
+                    sm_->GetOcean()->SetCausticsIntensity(intensity);
+                else
+                    log.Print(MessageType::WARNING, "Caustics intensity cannot be negative -> using default.");
+            }
+        }
+
         //Currents
         if((item = ocean->FirstChildElement("current")) != nullptr)
         {

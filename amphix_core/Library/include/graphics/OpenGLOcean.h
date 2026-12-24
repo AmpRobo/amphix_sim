@@ -219,6 +219,30 @@ namespace amphix
         //! A method returning the parameters of the particle systems.
         const OceanParticlesSettings& GetParticlesSettings() const;
 
+        //! A method to set if the caustics (sunlight focused by ripples of the water surface) should be rendered.
+        /*!
+         \param enabled a flag specifying if the caustics should be rendered
+         */
+        void SetCaustics(bool enabled);
+
+        //! A method informing if the caustics are enabled.
+        bool GetCausticsEnabled() const;
+
+        //! A method to set the intensity of the caustics.
+        /*!
+         \param intensity the contrast of the pattern (0 = not visible, 1 = as computed)
+         */
+        void SetCausticsIntensity(GLfloat intensity);
+
+        //! A method returning the intensity of the caustics.
+        GLfloat GetCausticsIntensity() const;
+
+        //! A method that sets the caustics uniforms of an underwater material shader.
+        /*!
+         \param shader a pointer to the shader, which has to be in use
+         */
+        void SetupCaustics(GLSLShader* shader) const;
+
         //! A method to get wave height at a specified coordinate.
         /*!
          \param x the x coordinate in world frame [m]
@@ -268,9 +292,15 @@ namespace amphix
         void GetSpectrumSample(int i, int j, float lengthScale, float kMin, float *result);
         float Spectrum(float kx, float ky, bool omnispectrum = false);
         float Omega(float k);
+        void UpdateCaustics(GLfloat dt);
 
         int oceanBoxObj_;
         bool particlesEnabled_;
         OceanParticlesSettings particlesSettings_;
+        bool causticsEnabled_;
+        GLfloat causticsIntensity_;
+        double causticsTime_;
+        GLuint causticsFBO_;
+        GLuint causticsTex_;
     };
 }

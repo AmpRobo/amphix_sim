@@ -66,6 +66,23 @@ The ``<particles>`` node accepts the following optional attributes:
 
     <particles enabled="true" type="floc" count="4000" size="0.008 0.04" albedo="0.7"/>
 
+Caustics
+--------
+
+Caustics are the moving bright lines that appear on the bottom of shallow water, where ripples on the surface focus the sunlight. They are disabled by default and can be enabled from the scenario file or the standard GUI:
+
+.. code-block:: xml
+
+    <caustics enabled="true" intensity="1.0"/>
+
+The optional ``intensity`` changes the contrast of the pattern: 0.0 makes it invisible and 1.0 (default) uses the computed contrast. The average brightness of the lit surfaces stays the same.
+
+The pattern is strongest at a depth of about 3 m and gets weaker and more blurred in deeper water. It repeats every 6 m and comes from small ripples that are not related to the simulated waves. Caustics affect surfaces lit by the Sun, but do not create visible light shafts in the water.
+
+.. note::
+
+    The pattern moves, so it changes the look of a static scene from image to image. This makes image matching harder, e.g., in 3D reconstruction.
+
 Definitions
 -----------
 
@@ -77,6 +94,7 @@ The ocean definitions have to be placed inside the environment node of the scena
         <water density="1031.0" jerlov="0.2" temperature="15.0"/>
         <waves height="0.0"/>
         <particles enabled="true"/>
+        <caustics enabled="true"/>
         <current type="uniform">
             <velocity xyz="1.0 0.0 0.0"/>
         </current>
@@ -98,6 +116,7 @@ The following lines of code can be used to achieve the same:
     EnableOcean(0.0, GetMaterialManager()->GetFluid("OceanWater"));
     GetOcean()->SetWaterType(0.2);
     GetOcean()->SetConditions(15.0);
+    GetOcean()->SetCaustics(true);
     GetOcean()->AddVelocityField(std::make_unique<amphix::Uniform>(amphix::Vector3(1.0, 0.0, 0.0)));
     GetOcean()->AddVelocityField(std::make_unique<amphix::Jet>(amphix::Vector3(0.0, 0.0, 3.0), amphix::Vector3(0.0, 1.0, 0.0), 0.2, 2.0));
 

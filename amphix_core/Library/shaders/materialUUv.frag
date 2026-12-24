@@ -40,6 +40,8 @@ uniform bool enableAlbedoTex;
 uniform bool enableNormalTex;
 
 #inject "lightingDef.glsl"
+#inject "causticsDef.glsl"
+#inject "caustics.glsl"
 
 const vec3 waterSurfaceN = vec3(0.0, 0.0, -1.0);
 
@@ -103,7 +105,7 @@ void main()
 	
 	//Sun
 	if(S.z > 0.0)
-		fragColor.rgb += SunContribution(P, N, V, albedo.rgb, sunIlluminance) * BeerLambert(dw + depth/S.z);
+		fragColor.rgb += SunContribution(P, N, V, albedo.rgb, sunIlluminance * Caustics(P, S, depth)) * BeerLambert(dw + depth/S.z);
 	
 	fragColor.rgb = fragColor.rgb/whitePoint; //Color correction and normalization
 	
