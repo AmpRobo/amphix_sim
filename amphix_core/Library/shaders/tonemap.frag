@@ -200,7 +200,7 @@ vec3 dither(vec3 color)
 void main(void) 
 {
     //Read exposure
-    float exposure = clamp(texelFetch(texExposure, ivec2(0,0), 0).r, 0.0, 0.0004);
+    float exposure = texelFetch(texExposure, ivec2(0,0), 0).r;
     //Tone mapping
     vec3 color = texture(texSource, texcoord).rgb; 
     color = ACESFitted(exposure * exposureComp * color); //Filmic tonemapping (expects linear input)

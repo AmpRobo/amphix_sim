@@ -24,6 +24,9 @@
 #version 430
 
 #define GROUP_SIZE 256
+#define MAX_EXPOSURE 0.0004
+#define BRIGHT_LOG_LUM 11.0       // log2 of the average luminance [cd/m2] above which a scene is considered sunlit
+#define BRIGHT_COMPENSATION 0.5   // Exposure compensation of sunlit scenes [EV/EV]
 
 layout(local_size_x = 256, local_size_y = 1, local_size_z = 1) in;
 
@@ -103,11 +106,25 @@ void main()
         float weightedAvgLogLum = ((weightedLogAverage / 254.0) * logLumRange) + minLogLum; 
         float exposure = convertEV100ToExposure(computeEV100FromAvgLogLuminance(weightedAvgLogLum));
 
+        // Compensate only a part of the brightness of sunlit scenes, so that they do not look like dusk
+        exposure *= exp2(BRIGHT_COMPENSATION * max(weightedAvgLogLum - BRIGHT_LOG_LUM, 0.0));
+
+        // Limit the stored value, not only the displayed one. Otherwise it keeps growing in the dark
+        // and the image is overexposed for many frames after the scene gets bright.
+        exposure = min(exposure, MAX_EXPOSURE);
+
         // The new stored value will be interpolated using the last frames value
         // to prevent sudden shifts in the exposure.
         float exposureLastFrame = imageLoad(texExposure, ivec2(0,0)).x;
         float adaptedExposure = exposureLastFrame + (exposure - exposureLastFrame) * timeCoeff;
         //float adaptedExposure = exposure * timeCoeff + exposureLastFrame * (1.0 - timeCoeff); 
+
+        // An empty image gives no measurement. The first measurement is used directly.
+        if(float(countForThisBin) >= numPixels)
+            adaptedExposure = exposureLastFrame;
+        else if(exposureLastFrame <= 0.0)
+            adaptedExposure = exposure;
+
         imageStore(texExposure, ivec2(0,0), vec4(adaptedExposure, 0.0, 0.0, 0.0));
     }
 }

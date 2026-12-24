@@ -13,6 +13,8 @@ Unreleased
 - *Fixed the ambient light of the sky on materials with a physical look, which was* π *times too strong compared to the sunlight.* Shadows are now darker and less blue.
 - Fixed the shadows of spot lights: the shadow map covered twice the cone angle, which wasted most of its resolution, removed the shadows at a cone angle of 90° and misplaced them above it. Thin objects no longer leak light into their own shadow.
 - Added dithering to the 8-bit output of the colour cameras and the main view, to remove banding in smooth gradients.
+- Fixed the automatic exposure of the colour cameras and the main view: the first image is now exposed correctly (it took about 100 frames to recover from an overexposed start) and the adaptation is no longer delayed when a dark scene gets bright.
+- *Extended the range of the exposure metering from 2048 to 65536 cd/m2, to include sunlit surfaces.* Sunlit scenes, above water or in shallow water, are no longer washed out; their images are darker than before.
 
 1.6
 ===
