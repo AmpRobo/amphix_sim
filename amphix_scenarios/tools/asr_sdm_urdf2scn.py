@@ -27,10 +27,23 @@ import numpy as np
 urdf_path, stl_dir, data_dir, out_path = sys.argv[1:5]
 MESH_REL = 'asr_sdm/meshes'  # relative to amphix_scenarios/data
 
-# Provisional dimensionless FDThrust coefficients, not measured rotor data.
-SCREW_KT = 2.5
-SCREW_KQ = 0.60
-SCREW_LEAD = 0.16  # m/rev, estimated from the six-start STEP blade tips
+# Screw and body loads in water, from the tow-tank data of one screw-drive unit (body + 2
+# rotors) in the ASR-SDM paper (Wang, Liu, Zhang). SCREW_KT and SCREW_KD were fitted to the
+# forward-running points of its Fig. 9a (rms error 0.12 N) with the lead fixed and the
+# locked-rotor drag of the unit held at the paper's d_nu; tank density taken as 1000 kg/m3.
+# - The paper's Kt = 4.3038e-5 N/rpm^2 is the slope of the whole unit's force, not of one
+#   rotor as in its Eq. (4), and averages over 0.1-0.5 m/s inflow; SCREW_KT is per rotor at
+#   zero inflow, so it is larger (Kt alone would give 0.99).
+# - d_lu = 1.9561 is left out: d_nu alone matches the measured surge drag, both together
+#   exceed it by 0.2-1.0 N.
+# - Heave uses the sway values (axisymmetric body): the paper did not measure it.
+SCREW_LEAD = 0.16  # m/rev, measured on the six-start STEP blade tips
+SCREW_KT = 1.38    # thrust / (rho n^2 D^4) at zero advance
+SCREW_KD = 0.262   # locked-rotor axial drag / (rho u^2 D^2)
+SCREW_KQ = 0.60    # torque / (rho n^2 D^5) at zero advance; not in the paper, provisional
+UNIT_DNU = 13.2391               # N/(m/s)^2, surge, rotors locked
+UNIT_DLV, UNIT_DNV = 2.2356, 24.9979  # N/(m/s) and N/(m/s)^2, sway
+TANK_RHO = 1000.0  # kg/m^3
 
 # Head camera rig on base_link (segment 0), placed as the head unit's RealSense D405
 # and LED (data/asr_sdm/cad/head_unit.stp). The head's mounting face is at base_link
@@ -226,6 +239,22 @@ def stonefish_name(link):
     return BASE if link == MERGED else link
 
 
+def unit_drag_xml(radius, length, n, axis, indent):
+    """Drag coefficients that give a segment body (n-sided cylinder mesh along `axis` of its
+    link frame) the measured drag of its screw-drive unit, less that of the rotors' blades,
+    which ScrewDrive applies. AmphiX uses 0.5 rho Cd A v^2, with A the projected area, and
+    rho Cf S v, with S the area weighted by the tangential share of the flow."""
+    cap = 0.5 * n * radius**2 * math.sin(2 * math.pi / n)
+    rotor_radius = float(links['screw_rotor_left_0'].find('collision/geometry/cylinder').get('radius'))
+    blades = 2 * TANK_RHO * SCREW_KD * (2 * rotor_radius)**2
+    cd = [UNIT_DNV / (0.5 * TANK_RHO * 2 * radius * length)] * 3
+    cf = [UNIT_DLV / (TANK_RHO * (math.pi * radius * length + 2 * cap))] * 3
+    cd[axis] = (UNIT_DNU - blades) / (0.5 * TANK_RHO * cap)
+    cf[axis] = 0.0
+    return (f'{indent}\t<hydrodynamics viscous_drag="{" ".join(f"{c:.4f}" for c in cf)}" '
+            f'quadratic_drag="{" ".join(f"{c:.4f}" for c in cd)}"/>\n')
+
+
 def link_xml(urdf_name, sf_name, tag, indent):
     L = links[urdf_name]
     T_off = T_merge if urdf_name == MERGED else np.eye(4)
@@ -263,8 +292,9 @@ def link_xml(urdf_name, sf_name, tag, indent):
         # AmphiX places a robot by the base link's physical-mesh frame, so that frame
         # must equal the link frame: bake any offset into the vertices instead.
         # A finer rim reduces the periodic contact impulses of a spinning cylinder.
+        sides = 64 if rotor else 24
         vol = cylinder_obj(phy_path, float(cyl.get('radius')), float(cyl.get('length')),
-                           T_col[2, 3], T_off, n=64 if rotor else 24)
+                           T_col[2, 3], T_off, n=sides)
         T_phy = np.eye(4)
     else:
         vol = hull_obj(phy_path, os.path.join(data_dir, 'meshes', mesh))
@@ -275,13 +305,15 @@ def link_xml(urdf_name, sf_name, tag, indent):
     buoyant = 'false' if rotor else 'true'
     VOLUMES[urdf_name] = (mass, vol if buoyant == 'true' else 0.0)
     i = indent
-    material = '$(arg rotor_material)' if rotor else '$(arg material)'
     loads = ''
     if rotor:
-        # ScrewDrive already accounts for blade loads. The solid contact proxy
-        # should not also incur the full drag of a spinning solid drum.
+        # ScrewDrive applies the axial blade loads and the segment body carries the rest of
+        # the unit's measured drag, so the solid contact proxy must not add its own.
         loads = (f'{i}\t<contact stiffness="25000" damping="200"/>\n'
-                 f'{i}\t<hydrodynamics viscous_drag="0.01 0.01 0.01" quadratic_drag="0.1 0.1 0.1"/>\n')
+                 f'{i}\t<hydrodynamics viscous_drag="0 0 0" quadratic_drag="0 0 0"/>\n')
+    elif urdf_name.startswith('screwdrive_segment_'):
+        axis = int(np.argmax(np.abs(T_off[:3, 2])))  # cylinder axis (URDF link z) in the link frame
+        loads = unit_drag_xml(float(cyl.get('radius')), float(cyl.get('length')), sides, axis, i)
     return (f'{i}<{tag} name="{sf_name}" type="model" physics="submerged" buoyant="{buoyant}"{attrs}>\n'
             f'{i}\t<physical>\n'
             f'{i}\t\t<mesh filename="{MESH_REL}/{phy_mesh}" scale="1.0"/>\n'
@@ -291,7 +323,7 @@ def link_xml(urdf_name, sf_name, tag, indent):
             f'{i}\t\t<mesh filename="{MESH_REL}/{mesh}" scale="1.0"/>\n'
             f'{i}\t\t<origin {origin_attr(T_vis)}/>\n'
             f'{i}\t</visual>\n'
-            f'{i}\t<material name="{material}"/>\n'
+            f'{i}\t<material name="$(arg material)"/>\n'
             f'{i}\t<look name="{TEXTURED.get(mesh[:-4], "asr_sdm_gray")}"/>\n'
             f'{loads}'
             f'{i}\t<mass value="{fmt(mass)}"/>\n'
@@ -305,7 +337,7 @@ w = out.append
 w('<?xml version="1.0"?>\n')
 w('<!-- asr_sdm screw-drive snake robot, generated from data/asr_sdm/urdf/asr_sdm_wrapper.urdf.xacro.\n')
 w('     Regenerate with tools/asr_sdm_urdf2scn.py; do not edit by hand.\n')
-w('     Include it from a scene and pass: vehicle_name, position, orientation, material, rotor_material.\n')
+w('     Include it from a scene and pass: vehicle_name, position, orientation, material.\n')
 w('     The model frame is the URDF base_link frame (+X forward, +Z up); use orientation\n')
 w('     "3.14159 0 0" to place it upright in the NED world. -->\n')
 w('<scenario>\n')
@@ -370,8 +402,9 @@ for _, _, rotor in rotor_joints:
     w(f'\t\t<actuator name="drive_{rotor}" type="screw_drive">\n'
       f'\t\t\t<link name="{rotor}"/>\n'
       f'\t\t\t<origin xyz="0 0 0" rpy="0 0 0"/>\n'
-      f'\t\t\t<specs diameter="{fmt(diameter)}" right="{right}" thrust_coeff="{SCREW_KT}" torque_coeff="{SCREW_KQ}"/>\n'
-      f'\t\t\t<blade_contact lead="{SCREW_LEAD}" material="$(arg material)"/>\n'
+      f'\t\t\t<specs diameter="{fmt(diameter)}" lead="{SCREW_LEAD}" right="{right}" '
+      f'thrust_coeff="{SCREW_KT}" torque_coeff="{SCREW_KQ}" drag_coeff="{SCREW_KD}"/>\n'
+      f'\t\t\t<blade_contact material="$(arg material)"/>\n'
       f'\t\t</actuator>\n')
 w('\n')
 w('\t\t<sensor name="odometry" type="odometry" rate="100.0">\n'

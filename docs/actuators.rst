@@ -404,15 +404,25 @@ Attach ``screw_drive`` to a physical rotor driven by a separate joint motor. Unl
     <actuator name="drive_left" type="screw_drive">
         <link name="screw_rotor_left_0"/>
         <origin xyz="0 0 0" rpy="0 0 0"/>
-        <specs diameter="0.094" right="false" thrust_coeff="2.5" torque_coeff="0.60"/>
-        <blade_contact lead="0.16" material="Aluminium"/>
+        <specs diameter="0.094" lead="0.16" right="false" thrust_coeff="1.38" torque_coeff="0.60" drag_coeff="0.262"/>
+        <blade_contact material="Aluminium"/>
     </actuator>
 
-``diameter`` is in metres. ``FDThrust`` uses the measured shaft spin and the axial velocity relative to the water. Loads scale with the submerged fraction of the tip circle. The shaft torque is bounded so that the water load cannot supply net power in the fluid frame when the screw is driven faster than its free advance speed.
+``diameter`` :math:`D` and ``lead`` :math:`P`, the positive axial travel per revolution, are in metres; ``right`` supplies the sign of the lead. The water load depends on the measured shaft spin :math:`n` [rev/s] and the axial velocity :math:`u` relative to the water:
 
-The optional ``blade_contact`` enables traction at submerged contacts with static bodies. ``lead`` is the positive axial travel in metres per revolution; ``right`` supplies its sign. The ratio of lead to circumference sets the slope of the unwrapped blade. Slip across the blade and lateral drift share a friction limit based on the preceding step's normal impulse and the blade–surface material pair. The blade force acts at the contact point, loading the shaft. This approximates rigid bed contact, not sediment deformation.
+.. math::
 
-Use a separate collision material with zero static and dynamic friction against the bed to avoid counting smooth-cylinder friction as well. Set ``blade_contact``'s ``material`` to the actual blade material, not that collision material. Omit ``blade_contact`` for water loads alone.
+    T = \rho D^2 \, (nP - u) \, \sqrt{(k_t D^2 n / P)^2 + (k_d u)^2}
+
+- ``thrust_coeff`` :math:`k_t = T / (\rho n^2 D^4)` at zero advance;
+- ``drag_coeff`` :math:`k_d = -T / (\rho u^2 D^2)` with the shaft locked (optional, default 0);
+- ``torque_coeff`` :math:`k_q = Q / (\rho n^2 D^5)` at zero advance.
+
+The thrust vanishes when the screw advances by one lead per revolution, and becomes drag beyond that. The shaft torque is the thrust times :math:`P / 2\pi`, plus a blade drag that opposes the spin, so the water never supplies net power. A ``torque_coeff`` below :math:`k_t P / (2 \pi D)` leaves no blade drag. Loads scale with the submerged fraction of the tip circle. The model is not meant for a screw that is spun against a fast inflow: there it overestimates the braking force.
+
+The optional ``blade_contact`` enables traction at contacts with static bodies, in and out of water and in scenarios without an ocean. The ratio of lead to circumference sets the slope of the unwrapped blade. Across the blade the contact sticks, with up to 2 mm of elastic travel, until it reaches the friction limit, so a robot with stopped rotors holds on a slope. Lateral drift is only damped, because a round robot can still roll sideways. The same damping slows deliberate sideways rolling, more so out of water, where the full weight rests on the rotors: expect the simulated speed to be too low on hard ground. Both share a friction limit based on the preceding step's normal impulse and the blade–surface material pair. The blade force acts at the contact point, loading the shaft. This approximates rigid bed contact, not sediment deformation.
+
+Blade friction replaces the ordinary friction between the link and static bodies, which the engine switches off for that link; the collision shape only supplies the normal load. No special collision material is needed. ``material`` is the blade material: define its friction against every ground material in the friction table, otherwise the default of 1.0 applies. Contacts with moving bodies keep the ordinary friction of the link's own material. Because the traction of a left-handed and a right-handed screw also pushes sideways, in opposite directions, a pair holds on slopes up to about :math:`\mu \cos(\arctan(P / \pi D))` instead of :math:`\mu`. Omit ``blade_contact`` for water loads alone; the link then keeps its ordinary friction.
 
 Variable buoyancy system (VBS)
 ------------------------------

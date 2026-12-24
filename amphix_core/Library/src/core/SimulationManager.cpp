@@ -1320,6 +1320,11 @@ bool SimulationManager::CustomMaterialCombinerCallback(btManifoldPoint& cp,	cons
     // f = (static - dynamic)/(sigma * v^2 + 1) + dynamic
     Friction f = mm->GetMaterialsInteraction(mat0.name, mat1.name);
     cp.m_combinedFriction = (f.fStatic - f.fDynamic)/(sigma * slipVel.length2() + Scalar(1)) + f.fDynamic;
+
+    //An actuator that computes the traction of the body on static bodies replaces this friction
+    if((ent0->GetType() == EntityType::STATIC && ent1->GetType() == EntityType::SOLID && ((SolidEntity*)ent1)->HasExternalTraction())
+        || (ent1->GetType() == EntityType::STATIC && ent0->GetType() == EntityType::SOLID && ((SolidEntity*)ent0)->HasExternalTraction()))
+        cp.m_combinedFriction = Scalar(0);
     
     //Rolling friction not possible to generalize - needs special treatment
     cp.m_combinedRollingFriction = Scalar(0);

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.10)
+cmake_minimum_required(VERSION 3.12)
 project(AmphixCore VERSION 1.6.0)
 
 # Automatic configuration
@@ -44,9 +44,11 @@ include_directories(
     ${FREETYPE_INCLUDE_DIRS}
 )
 
-# Find library source files
-file(GLOB_RECURSE SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/Library/src/*.cpp")
-file(GLOB_RECURSE SOURCES_3RD "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/*.c")
+# Find library source files. CONFIGURE_DEPENDS re-scans on every build: actuators and sensors
+# register themselves, so a new file missed by an old build directory gives no link error,
+# only an "Actuator type not supported" when a scenario is loaded.
+file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Library/src/*.cpp")
+file(GLOB_RECURSE SOURCES_3RD CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/3rdparty/*.c")
 
 # List dependecies
 set(LIBRARIES ${FREETYPE_LIBRARIES} ${OPENGL_LIBRARIES} ${SDL2_LIBRARIES})
