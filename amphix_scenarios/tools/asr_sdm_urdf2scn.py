@@ -27,6 +27,11 @@ import numpy as np
 urdf_path, stl_dir, data_dir, out_path = sys.argv[1:5]
 MESH_REL = 'asr_sdm/meshes'  # relative to amphix_scenarios/data
 
+# Provisional dimensionless FDThrust coefficients, not measured rotor data.
+SCREW_KT = 2.5
+SCREW_KQ = 0.60
+SCREW_LEAD = 0.16  # m/rev, estimated from the six-start STEP blade tips
+
 # Head camera rig on base_link (segment 0), placed as the head unit's RealSense D405
 # and LED (data/asr_sdm/cad/head_unit.stp). The head's mounting face is at base_link
 # x = 0.0055 m and its cabin on the body axis; head x points to base_link -Z, head y to
@@ -250,13 +255,16 @@ def link_xml(urdf_name, sf_name, tag, indent):
     phy_mesh = f'physical/{stem}.obj'
     phy_path = os.path.join(data_dir, 'meshes', phy_mesh)
     col = L.find('collision')
+    rotor = urdf_name.startswith('screw_rotor_')
     attrs = ''
     if col is not None:
         cyl = col.find('geometry/cylinder')
         T_col = T_from(col.find('origin'))
         # AmphiX places a robot by the base link's physical-mesh frame, so that frame
         # must equal the link frame: bake any offset into the vertices instead.
-        vol = cylinder_obj(phy_path, float(cyl.get('radius')), float(cyl.get('length')), T_col[2, 3], T_off)
+        # A finer rim reduces the periodic contact impulses of a spinning cylinder.
+        vol = cylinder_obj(phy_path, float(cyl.get('radius')), float(cyl.get('length')),
+                           T_col[2, 3], T_off, n=64 if rotor else 24)
         T_phy = np.eye(4)
     else:
         vol = hull_obj(phy_path, os.path.join(data_dir, 'meshes', mesh))
@@ -264,9 +272,16 @@ def link_xml(urdf_name, sf_name, tag, indent):
         attrs += ' collisions="false"'
     # Screw rotors are thin blades; their collision cylinder would hugely overstate
     # displaced volume, so they get no buoyancy.
-    buoyant = 'false' if 'rotor' in urdf_name else 'true'
+    buoyant = 'false' if rotor else 'true'
     VOLUMES[urdf_name] = (mass, vol if buoyant == 'true' else 0.0)
     i = indent
+    material = '$(arg rotor_material)' if rotor else '$(arg material)'
+    loads = ''
+    if rotor:
+        # ScrewDrive already accounts for blade loads. The solid contact proxy
+        # should not also incur the full drag of a spinning solid drum.
+        loads = (f'{i}\t<contact stiffness="25000" damping="200"/>\n'
+                 f'{i}\t<hydrodynamics viscous_drag="0.01 0.01 0.01" quadratic_drag="0.1 0.1 0.1"/>\n')
     return (f'{i}<{tag} name="{sf_name}" type="model" physics="submerged" buoyant="{buoyant}"{attrs}>\n'
             f'{i}\t<physical>\n'
             f'{i}\t\t<mesh filename="{MESH_REL}/{phy_mesh}" scale="1.0"/>\n'
@@ -276,8 +291,9 @@ def link_xml(urdf_name, sf_name, tag, indent):
             f'{i}\t\t<mesh filename="{MESH_REL}/{mesh}" scale="1.0"/>\n'
             f'{i}\t\t<origin {origin_attr(T_vis)}/>\n'
             f'{i}\t</visual>\n'
-            f'{i}\t<material name="$(arg material)"/>\n'
+            f'{i}\t<material name="{material}"/>\n'
             f'{i}\t<look name="{TEXTURED.get(mesh[:-4], "asr_sdm_gray")}"/>\n'
+            f'{loads}'
             f'{i}\t<mass value="{fmt(mass)}"/>\n'
             f'{i}\t<inertia xyz="{Ixx:.6e} {Iyy:.6e} {Izz:.6e}"/>\n'
             f'{i}\t<cg {origin_attr(T_cg)}/>\n'
@@ -289,7 +305,7 @@ w = out.append
 w('<?xml version="1.0"?>\n')
 w('<!-- asr_sdm screw-drive snake robot, generated from data/asr_sdm/urdf/asr_sdm_wrapper.urdf.xacro.\n')
 w('     Regenerate with tools/asr_sdm_urdf2scn.py; do not edit by hand.\n')
-w('     Include it from a scene and pass: vehicle_name, position, orientation, material.\n')
+w('     Include it from a scene and pass: vehicle_name, position, orientation, material, rotor_material.\n')
 w('     The model frame is the URDF base_link frame (+X forward, +Z up); use orientation\n')
 w('     "3.14159 0 0" to place it upright in the NED world. -->\n')
 w('<scenario>\n')
@@ -328,7 +344,7 @@ for j in joints:
         w(f'\t\t\t<limits min="{lim.get("lower")}" max="{lim.get("upper")}"/>\n')
         servo_joints.append((name, lim))
     elif jtype == 'continuous':
-        rotor_joints.append((name, j.find('limit')))
+        rotor_joints.append((name, j.find('limit'), child))
     w('\t\t</joint>\n')
 w('\n')
 
@@ -340,11 +356,22 @@ for name, lim in servo_joints:
       f'\t\t\t<initial position="0.0"/>\n'
       f'\t\t</actuator>\n')
 w('\t\t<!-- Screw rotors, velocity-controlled (send JointState.velocity). -->\n')
-for name, lim in rotor_joints:
+for name, lim, _ in rotor_joints:
     w(f'\t\t<actuator name="servo_{name}" type="servo">\n'
       f'\t\t\t<joint name="{name}"/>\n'
       f'\t\t\t<controller position_gain="1.0" velocity_gain="1.0" max_torque="{lim.get("effort")}" max_velocity="{lim.get("velocity")}"/>\n'
       f'\t\t\t<initial position="0.0"/>\n'
+      f'\t\t</actuator>\n')
+
+# The ROS wrapper enumerates servos only up to the first link actuator.
+for _, _, rotor in rotor_joints:
+    diameter = 2 * float(links[rotor].find('collision/geometry/cylinder').get('radius'))
+    right = 'true' if rotor.startswith('screw_rotor_right_') else 'false'
+    w(f'\t\t<actuator name="drive_{rotor}" type="screw_drive">\n'
+      f'\t\t\t<link name="{rotor}"/>\n'
+      f'\t\t\t<origin xyz="0 0 0" rpy="0 0 0"/>\n'
+      f'\t\t\t<specs diameter="{fmt(diameter)}" right="{right}" thrust_coeff="{SCREW_KT}" torque_coeff="{SCREW_KQ}"/>\n'
+      f'\t\t\t<blade_contact lead="{SCREW_LEAD}" material="$(arg material)"/>\n'
       f'\t\t</actuator>\n')
 w('\n')
 w('\t\t<sensor name="odometry" type="odometry" rate="100.0">\n'

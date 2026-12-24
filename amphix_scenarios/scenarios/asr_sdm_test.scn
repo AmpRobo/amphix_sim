@@ -39,5 +39,6 @@
 		<arg name="position" value="0.0 0.0 0.9"/>
 		<arg name="orientation" value="3.14159 0.0 0.0"/>
 		<arg name="material" value="Aluminium"/>
+		<arg name="rotor_material" value="Aluminium"/>
 	</include>
 </scenario>

@@ -47,8 +47,9 @@ All visual meshes come from CAD. Each `data/asr_sdm/cad/<stem>.stp` (Inventor ex
 - The head unit (`head_unit` link, v400 `head_unit.stp`: a sealed cabin with a RealSense D405 and an LED at the front) is fixed to the front face of segment 0 by `screwdrive_segment_0_to_head_unit`, its axis on the body axis and its LED above the camera. Its mass, 0.20 kg, is an estimate (CAD volumes of the cabin and covers at 1.2 g/cm³, plus about 60 g for the D405 and some for the electronics): replace it with the measured value in `asr_sdm.urdf.xacro`. Its collision cylinder (r 0.029 m, 0.0968 m long) also gives it ~0.26 kg of buoyancy.
 - Mass properties in the copied URDF were replaced (2026-12-09): 1.7 kg per segment (body + 2 rotors, split by cylinder volume) and 0.5 kg per joint group (A + cross + B, split 0.105:0.020:0.105), 8.3 kg in total; with the head unit (added 2026-12-19) 8.5 kg. Inertias are those of solid uniform cylinders of each part's size; centres of mass are the original CAD values. `asr_sdm_robo` itself still has the old values.
 - Command the joints with `sensor_msgs/JointState` on `/asr_sdm/servo_setpoints`: `position` for body joints, `velocity` for rotors. Joint names carry the robot prefix, e.g. `asr_sdm/joint_joint_unit_a__joint_unit_cross__0`. Joint states are published on `/asr_sdm/joint_states`; odometry and IMU on `/asr_sdm/odometry` and `/asr_sdm/imu`.
-- Screw propulsion is not modelled: spinning rotors only interact with the ground through contact friction.
-- In water it is stable since a fix to multibody link velocities in `amphix_core` (2026-12-10; before it, moving joints made the robot diverge). It sinks and rests on the seabed (8.5 kg mass, ~3.19 kg displaced seawater with the head unit); with joints swinging ±0.8 rad and all rotors at full speed it crawled along the seabed at roughly 0.1 m/s (measured before the head unit was added). `asr_sdm_water.scn` starts it 2.5 m deep, above a seabed at 3 m; `asr_sdm_test.scn` has no ocean.
+- Each `screw_drive` uses the rotor's actual speed and local flow for water thrust and shaft torque. Submerged blades also generate traction on static surfaces. The `WetRotor` collision cylinder supplies normal support only; `blade_contact` uses the blade material (Aluminium) and the contacted surface for friction. The dry scene keeps ordinary Aluminium contact.
+- To drive forward after settling, command positive left and negative right speeds (try +10 and −10 rad/s). Reverse both signs to back up. `SCREW_LEAD` in `tools/asr_sdm_urdf2scn.py` is the estimated travel per turn, not the spacing between adjacent blades. The thrust, torque, contact and drag parameters are provisional, not measured performance data.
+- In water it is stable since a fix to multibody link velocities in `amphix_core` (2026-12-10; before it, moving joints made the robot diverge). It sinks and rests on the seabed (8.5 kg mass, ~3.19 kg displaced seawater with the head unit). `asr_sdm_water.scn` starts it 2.5 m deep, above a seabed at 3 m; `asr_sdm_test.scn` has no ocean.
 - The body servos are limited to 4 N·m (XM430-W350). With the current masses that is not enough to lift the rear of the body, so joints that bend against gravity stop short of their setpoint.
 - The head carries an RGB camera, a depth camera and a light (see [Head camera](#head-camera)), so the asr_sdm scenes no longer load in `amphix_simulator_nogpu`, which supports neither cameras nor lights.
 
@@ -63,6 +64,87 @@ ros2 launch amphix_scenarios scenario.launch.py scenario:=asr_sdm_water.scn
 ```bash
 ros2 launch amphix_scenarios scenario.launch.py scenario:=asr_sdm_wreck.scn
 ```
+
+### Test the screw drive
+
+After building the workspace, open three terminals at the workspace root.
+
+#### Terminal 1 — Start the simulator
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+ros2 launch amphix_scenarios scenario.launch.py scenario:=asr_sdm_wreck.scn
+```
+
+Leave the simulator running and wait for the robot to settle on the seabed.
+
+#### Terminal 2 — Send joint commands
+
+Set the rotor names once in this terminal, left then right from head to tail:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+rotors='[
+  asr_sdm/joint_screwdrive_segment_0__screw_rotor_left_0__0,
+  asr_sdm/joint_screwdrive_segment_0__screw_rotor_right_0__0,
+  asr_sdm/joint_screwdrive_segment_0__screw_rotor_left_0__1,
+  asr_sdm/joint_screwdrive_segment_0__screw_rotor_right_0__1,
+  asr_sdm/joint_screwdrive_segment_0__screw_rotor_left_0__2,
+  asr_sdm/joint_screwdrive_segment_0__screw_rotor_right_0__2,
+  asr_sdm/joint_screwdrive_segment_0__screw_rotor_left_0__3,
+  asr_sdm/joint_screwdrive_segment_0__screw_rotor_right_0__3
+]'
+```
+
+Run one command at a time in this terminal. Check the feedback in Terminal 3 before sending the next command. Each `velocity` (rad/s) applies to the corresponding entry in `name`. **The simulator holds the last command for each joint after the publisher exits.** Send zeros to stop.
+
+```bash
+# Forward
+ros2 topic pub --once /asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
+  "{name: $rotors, velocity: [10, -10, 10, -10, 10, -10, 10, -10]}"
+```
+
+```bash
+# Reverse
+ros2 topic pub --once /asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
+  "{name: $rotors, velocity: [-10, 10, -10, 10, -10, 10, -10, 10]}"
+```
+
+```bash
+# Stop all rotors
+ros2 topic pub --once /asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
+  "{name: $rotors, velocity: [0, 0, 0, 0, 0, 0, 0, 0]}"
+```
+
+To update just one segment, name only its two rotors. This example runs the head pair for about 5 seconds and sends a stop command on exit, including Ctrl+C. Other segments keep their previous commands.
+
+```bash
+(
+  pair='[asr_sdm/joint_screwdrive_segment_0__screw_rotor_left_0__0, asr_sdm/joint_screwdrive_segment_0__screw_rotor_right_0__0]'
+  trap 'ros2 topic pub --once /asr_sdm/servo_setpoints sensor_msgs/msg/JointState "{name: $pair, velocity: [0, 0]}"' EXIT
+  ros2 topic pub --once /asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
+    "{name: $pair, velocity: [10, -10]}" && sleep 5
+)
+```
+
+Send body angles (rad) in a separate message: the wrapper ignores `velocity` if `position` is nonempty. For example, bend the first body joint (use `0.0` to straighten it):
+
+```bash
+ros2 topic pub --once /asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
+  '{name: [asr_sdm/joint_joint_unit_a__joint_unit_cross__0], position: [0.2]}'
+```
+
+#### Terminal 3 — Check joint feedback
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+ros2 topic echo /asr_sdm/joint_states --once
+```
+
+Repeat the `ros2 topic echo` command after each command in Terminal 2. Match `velocity` and `position` to the corresponding joint in `name` (see [Joints](#joints)). For forward motion, expect each left rotor near +10 rad/s and each right rotor near −10 rad/s. The signs swap in reverse. After stopping, all eight rotor speeds should be near zero.
 
 ### Joints
 

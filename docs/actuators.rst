@@ -394,6 +394,26 @@ An example of a full thruster definition utilising the XML syntax and the C++ co
     std::unique_ptr<amphix::Thruster> thruster = std::make_unique<amphix::Thruster>("Thruster", std::move(prop), std::move(rotorDynamics), std::move(thrustModel), 0.18, true, 400.0, false, true);
     robot->AddLinkActuator(std::move(thruster), "Link1", amphix::I4()); 
 
+Screw drive
+-----------
+
+Attach ``screw_drive`` to a physical rotor driven by a separate joint motor. Unlike a ``thruster``, it has no second motor, speed command or visual mesh. The actuator's local +Z is the shaft axis. At zero inflow, positive spin gives +Z thrust for ``right="true"`` and −Z thrust for ``right="false"``.
+
+.. code-block:: xml
+
+    <actuator name="drive_left" type="screw_drive">
+        <link name="screw_rotor_left_0"/>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <specs diameter="0.094" right="false" thrust_coeff="2.5" torque_coeff="0.60"/>
+        <blade_contact lead="0.16" material="Aluminium"/>
+    </actuator>
+
+``diameter`` is in metres. ``FDThrust`` uses the measured shaft spin and the axial velocity relative to the water. Loads scale with the submerged fraction of the tip circle. The shaft torque is bounded so that the water load cannot supply net power in the fluid frame when the screw is driven faster than its free advance speed.
+
+The optional ``blade_contact`` enables traction at submerged contacts with static bodies. ``lead`` is the positive axial travel in metres per revolution; ``right`` supplies its sign. The ratio of lead to circumference sets the slope of the unwrapped blade. Slip across the blade and lateral drift share a friction limit based on the preceding step's normal impulse and the blade–surface material pair. The blade force acts at the contact point, loading the shaft. This approximates rigid bed contact, not sediment deformation.
+
+Use a separate collision material with zero static and dynamic friction against the bed to avoid counting smooth-cylinder friction as well. Set ``blade_contact``'s ``material`` to the actual blade material, not that collision material. Omit ``blade_contact`` for water loads alone.
+
 Variable buoyancy system (VBS)
 ------------------------------
 
