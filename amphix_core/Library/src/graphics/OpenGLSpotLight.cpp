@@ -148,7 +148,9 @@ void OpenGLSpotLight::SetupShader(LightUBO* ubo)
 
 void OpenGLSpotLight::BakeShadowmap(OpenGLPipeline* pipe)
 {
-    glm::mat4 proj = glm::perspective((GLfloat)(2.f * coneAngle_), 1.f, zNear_, zFar_);
+    //Fit the light cone (coneAngle_ is the full angle), staying away from the singularity at 180 deg
+    GLfloat fov = glm::min(coneAngle_, glm::radians(170.f));
+    glm::mat4 proj = glm::perspective(fov, 1.f, zNear_, zFar_);
     glm::mat4 view = glm::lookAt(GetPosition(),
                                  GetPosition() + GetDirection(),
                                  glm::vec3(0,0,1.f));

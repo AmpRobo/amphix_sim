@@ -24,3 +24,9 @@ vec3 ShadingModel(vec3 N, vec3 V, vec3 L, vec3 Lcolor, vec3 albedo)
 	return (0.5 + 0.5*abs(dot(V, L))) * albedo * Lcolor;
 }
 
+//Diffuse reflection of the light coming from the whole hemisphere (same normalization as above)
+vec3 AmbientModel(vec3 illuminance, vec3 albedo)
+{
+	return illuminance * albedo;
+}
+

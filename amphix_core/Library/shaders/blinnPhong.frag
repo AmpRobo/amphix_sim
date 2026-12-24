@@ -32,3 +32,9 @@ vec3 ShadingModel(vec3 N, vec3 V, vec3 L, vec3 Lcolor, vec3 albedo)
 	return Lcolor * (diffuse * albedo + specular);
 }
 
+//Diffuse reflection of the light coming from the whole hemisphere (same normalization as above)
+vec3 AmbientModel(vec3 illuminance, vec3 albedo)
+{
+	return illuminance * albedo;
+}
+
