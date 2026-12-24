@@ -154,6 +154,16 @@ void SolidEntity::SetArbitraryPhysicalProperties(Scalar mass, const Vector3& ine
     P_CB_ = T_CG_old_new.inverse() * P_CB_;
 }
 
+void SolidEntity::SetExternalTraction(bool enable)
+{
+    externalTraction_ = enable;
+}
+
+bool SolidEntity::HasExternalTraction() const
+{
+    return externalTraction_;
+}
+
 void SolidEntity::SetContactProperties(bool soft, Scalar stiffness, Scalar damping)
 {
     if(soft)

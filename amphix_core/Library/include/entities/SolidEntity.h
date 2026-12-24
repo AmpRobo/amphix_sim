@@ -226,6 +226,15 @@ namespace amphix
          */
         void SetContactProperties(bool soft, Scalar stiffness = Scalar(0), Scalar damping = Scalar(0));
 
+        //! A method used to replace the friction between the body and static bodies, whatever the friction table says.
+        /*!
+         \param enable flag telling that something else (e.g. a ScrewDrive) computes the friction; the contact then carries the normal load only
+         */
+        void SetExternalTraction(bool enable);
+
+        //! A method informing if the friction between the body and static bodies is computed outside of the contact solver.
+        bool HasExternalTraction() const;
+
         //! A method used to set hydrodynamic coeffcients.
         /*!
          \param Cd a vector of form quadratic drag (quadratic drag) coefficients 
@@ -406,6 +415,7 @@ namespace amphix
         Vector3 Ipri_; //Principal moments of inertia
         Scalar contactK_; //Contact stiffness
         Scalar contactD_; //Contact damping
+        bool externalTraction_ = false; //No solver friction against static bodies
         
         //CG is the point important for the simulation
         Transform T_CG2C_; //Transform between CG and physics origin

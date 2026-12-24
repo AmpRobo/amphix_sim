@@ -33,11 +33,7 @@
 		<material name="Rock" density="3000.0" restitution="0.2"/>
 		<material name="Aluminium" density="2710.0" restitution="0.2"/>
 		<material name="Steel" density="7850.0" restitution="0.2"/>
-		<!-- Normal support only. ScrewDrive computes blade friction using the actual material pair. -->
-		<material name="WetRotor" density="2710.0" restitution="0"/>
 		<friction_table>
-			<friction material1="Rock" material2="WetRotor" static="0" dynamic="0"/>
-			<friction material1="Steel" material2="WetRotor" static="0" dynamic="0"/>
 			<friction material1="Neutral" material2="Neutral" static="0.5" dynamic="0.2"/>
 			<friction material1="Neutral" material2="Rock" static="0.2" dynamic="0.1"/>
 			<friction material1="Neutral" material2="Aluminium" static="0.1" dynamic="0.02"/>
@@ -158,6 +154,5 @@
 		<arg name="position" value="1.6 4.6 14.5"/>
 		<arg name="orientation" value="3.14159 0.0 -1.5708"/>
 		<arg name="material" value="Aluminium"/>
-		<arg name="rotor_material" value="WetRotor"/>
 	</include>
 </scenario>
