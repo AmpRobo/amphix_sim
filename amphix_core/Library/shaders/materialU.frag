@@ -45,6 +45,7 @@ vec3 GetSunAndSkyIlluminance(vec3 p, vec3 normal, vec3 sun_direction, out vec3 s
 vec4 PointLightContribution(int id, vec3 P, vec3 N, vec3 toEye, vec3 albedo);
 vec4 SpotLightContribution(int id, vec3 P, vec3 N, vec3 toEye, vec3 albedo);
 vec3 SunContribution(vec3 P, vec3 N, vec3 toEye, vec3 albedo, vec3 illuminance);
+vec3 AmbientModel(vec3 illuminance, vec3 albedo);
 vec3 RefractToWater(vec3 I, vec3 N);
 vec3 RefractToAir(vec3 I, vec3 N);
 vec3 BeerLambert(float d);
@@ -86,7 +87,7 @@ void main()
 	vec3 posSky = vec3(P.xy/atmLengthUnitInMeters,-0.5/atmLengthUnitInMeters);
 	vec3 skyIlluminance;
 	vec3 sunIlluminance = GetSunAndSkyIlluminance(posSky - center, N, sunDirection, skyIlluminance);
-	fragColor.rgb = albedo.rgb * skyIlluminance * BeerLambert(dw + depth);
+	fragColor.rgb = AmbientModel(skyIlluminance, albedo.rgb) * BeerLambert(dw + depth);
 	
 	//Sun
 	if(S.z > 0.0)

@@ -108,7 +108,7 @@ OpenGLCamera::OpenGLCamera(GLint x, GLint y, GLint width, GLint height, glm::vec
 
     //---- Tonemapping ----
     histogramBins_ = 256;
-    histogramRange_ = glm::vec2(-1.f,11.f);
+    histogramRange_ = glm::vec2(-1.f,16.f); //log2 of luminance [cd/m2], has to include sunlit surfaces
     GLuint histogram[histogramBins_];
     memset(histogram, 0, histogramBins_ * sizeof(GLuint));
     glGenBuffers(1, &histogramSSBO_);
@@ -116,7 +116,7 @@ OpenGLCamera::OpenGLCamera(GLint x, GLint y, GLint width, GLint height, glm::vec
     glBufferData(GL_SHADER_STORAGE_BUFFER, histogramBins_ * sizeof(GLuint), histogram, GL_STATIC_DRAW);
     glBindBuffer(GL_SHADER_STORAGE_BUFFER, 0);
     
-    GLfloat zero = 1.0f;
+    GLfloat zero = 0.f; //Not measured yet
     exposureTex_ = OpenGLContent::GenerateTexture(GL_TEXTURE_2D, glm::uvec3(1,1,0), 
                                                  GL_R32F, GL_RED, GL_FLOAT, &zero, FilteringMode::NEAREST, false);
     

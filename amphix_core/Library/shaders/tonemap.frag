@@ -180,15 +180,32 @@ vec3 Reinhard(vec3 color, float burn, float scale, float Lwhite)
     return xyzToRgb(vec3(X,Y,Z));
 }
 
+//Based on hash functions by Dave Hoskins https://www.shadertoy.com/view/4djSRW
+vec3 hash32(vec2 p)
+{
+    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yxz + 33.33);
+    return fract((p3.xxy + p3.yzz) * p3.zyx);
+}
+
+//Breaks up the banding of smooth gradients (water, sky) caused by the 8-bit output.
+//The noise depends only on the pixel position, so that a static scene gives identical frames.
+vec3 dither(vec3 color)
+{
+    vec3 noise = hash32(gl_FragCoord.xy) + hash32(gl_FragCoord.xy + 61.7) - 1.0; //Triangular distribution (-1,1)
+    vec3 amplitude = min(min(color, 1.0 - color) * 255.0, 1.0); //Keep black and white clean
+    return color + noise * amplitude / 255.0;
+}
+
 void main(void) 
 {
     //Read exposure
-    float exposure = clamp(texelFetch(texExposure, ivec2(0,0), 0).r, 0.0, 0.0004);
+    float exposure = texelFetch(texExposure, ivec2(0,0), 0).r;
     //Tone mapping
     vec3 color = texture(texSource, texcoord).rgb; 
     color = ACESFitted(exposure * exposureComp * color); //Filmic tonemapping (expects linear input)
     color = accurateLinearToSRGB(color); //Gamma correction (display encoding)
     float lum = dot(color, RGB_TO_LUM); //FXAA (perceptual luma)
     //Final output
-    fragColor = vec4(color, lum);
+    fragColor = vec4(dither(color), lum);
 }
