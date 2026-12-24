@@ -134,6 +134,18 @@ namespace amphix
         //! A method informing if the particles are enabled.
         bool HasParticles() const;
 
+        //! A method to enable rendering of caustics (sunlight focused by ripples of the water surface). Disabled by default.
+        void SetCaustics(bool enabled);
+
+        //! A method to set the intensity of the caustics.
+        /*!
+         \param intensity the contrast of the pattern (0 = not visible, 1 = as computed)
+         */
+        void SetCausticsIntensity(Scalar intensity);
+
+        //! A method informing if the caustics are enabled.
+        bool HasCaustics() const;
+
         //! A method returning the type of the water.
         Scalar GetWaterType() const;
           

@@ -71,6 +71,11 @@ OpenGLOcean::OpenGLOcean(GLfloat size)
     GLint layers = 4;
     oceanSize_ = size;
     particlesEnabled_ = true;
+    causticsEnabled_ = false;
+    causticsIntensity_ = 1.f;
+    causticsTime_ = 0.0;
+    causticsFBO_ = 0;
+    causticsTex_ = 0;
     waterTemperature_ = 15.f;
 
     //Create simulation textures
@@ -333,6 +338,8 @@ OpenGLOcean::~OpenGLOcean()
     glDeleteFramebuffers(3, oceanFBOs_);
     glDeleteTextures(6, oceanTextures_);
     glDeleteBuffers(1, &oceanCurrentsUBO_);
+    if(causticsFBO_ != 0) glDeleteFramebuffers(1, &causticsFBO_);
+    if(causticsTex_ != 0) glDeleteTextures(1, &causticsTex_);
 }
 
 void OpenGLOcean::SetWaterType(GLfloat t)
@@ -378,6 +385,85 @@ void OpenGLOcean::SetParticlesSettings(const OceanParticlesSettings& settings)
 const OceanParticlesSettings& OpenGLOcean::GetParticlesSettings() const
 {
     return particlesSettings_;
+}
+
+void OpenGLOcean::SetCaustics(bool enabled)
+{
+    causticsEnabled_ = enabled;
+}
+
+bool OpenGLOcean::GetCausticsEnabled() const
+{
+    return causticsEnabled_;
+}
+
+void OpenGLOcean::SetCausticsIntensity(GLfloat intensity)
+{
+    causticsIntensity_ = glm::max(intensity, 0.f);
+}
+
+GLfloat OpenGLOcean::GetCausticsIntensity() const
+{
+    return causticsIntensity_;
+}
+
+void OpenGLOcean::SetupCaustics(GLSLShader* shader) const
+{
+    bool active = causticsEnabled_ && causticsTex_ != 0;
+    shader->SetUniform("texCaustics", TEX_MAT_CAUSTICS);
+    shader->SetUniform("causticsIntensity", active ? causticsIntensity_ : 0.f);
+    if(active)
+        OpenGLState::BindTexture(TEX_MAT_CAUSTICS, GL_TEXTURE_2D, causticsTex_);
+}
+
+void OpenGLOcean::UpdateCaustics(GLfloat dt)
+{
+    const GLsizei mapSize = 1024;
+    const GLint gridSize = 256;
+    const double period = 1000.0; //Keeps the precision of time in the shader [s]
+
+    if(causticsTex_ == 0) //Nothing is allocated until the caustics are used
+    {
+        causticsTex_ = OpenGLContent::GenerateTexture(GL_TEXTURE_2D, glm::uvec3(mapSize, mapSize, 0),
+                                                      GL_R16F, GL_RED, GL_FLOAT, NULL, FilteringMode::TRILINEAR, true);
+        causticsFBO_ = OpenGLContent::GenerateFramebuffer({FBOTexture(GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, causticsTex_)});
+        oceanShaders_["caustics"] = std::make_unique<GLSLShader>("causticsMap.frag", "causticsMap.vert");
+        oceanShaders_["caustics"]->AddUniform("t", ParameterType::FLOAT);
+        oceanShaders_["caustics"]->AddUniform("period", ParameterType::FLOAT);
+        oceanShaders_["caustics"]->AddUniform("gridSize", ParameterType::INT);
+        oceanShaders_["caustics"]->AddUniform("mapSize", ParameterType::FLOAT);
+    }
+    else if(dt <= 0.f) //Paused
+        return;
+    causticsTime_ = fmod(causticsTime_ + (double)dt, period);
+
+    OpenGLState::DisableDepthTest();
+    OpenGLState::DisableCullFace(); //The grid folds over itself
+    OpenGLState::EnableBlend();
+    glBlendFunc(GL_ONE, GL_ONE);
+    static_cast<GraphicalSimulationApp*>(SimulationApp::GetApp())->GetGlPipeline()->GetContent()->BindBaseVertexArray();
+    OpenGLState::BindFramebuffer(causticsFBO_);
+    OpenGLState::Viewport(0, 0, mapSize, mapSize);
+    glClearColor(0.f, 0.f, 0.f, 0.f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    oceanShaders_["caustics"]->Use();
+    oceanShaders_["caustics"]->SetUniform("t", (GLfloat)causticsTime_);
+    oceanShaders_["caustics"]->SetUniform("period", (GLfloat)period);
+    oceanShaders_["caustics"]->SetUniform("gridSize", gridSize);
+    oceanShaders_["caustics"]->SetUniform("mapSize", (GLfloat)mapSize);
+    glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 2 * (gridSize + 1), gridSize);
+
+    OpenGLState::UseProgram(0);
+    OpenGLState::BindFramebuffer(0);
+    OpenGLState::BindVertexArray(0);
+    OpenGLState::DisableBlend();
+    OpenGLState::EnableCullFace();
+    OpenGLState::EnableDepthTest();
+
+    OpenGLState::BindTexture(TEX_POSTPROCESS1, GL_TEXTURE_2D, causticsTex_);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    OpenGLState::UnbindTexture(TEX_POSTPROCESS1);
 }
 
 glm::vec3 OpenGLOcean::GetLightAttenuation()
@@ -541,6 +627,9 @@ void OpenGLOcean::Simulate(GLfloat dt)
     glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(OceanCurrentsUBO), &oceanCurrentsUBOData_);
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
     
+    if(causticsEnabled_)
+        UpdateCaustics(dt);
+
     //Simulate particles (this is done every frame becasue even if the camera is not updated the particels need to move)
     if(particlesEnabled_)
     {

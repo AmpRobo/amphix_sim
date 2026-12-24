@@ -7,6 +7,7 @@ The changelog of the library code is presented below. **Breaking changes** were 
 Unreleased
 ==========
 
+- Added optional caustics, i.e., sunlight focused by ripples of the water surface: ``<caustics enabled="true" intensity="1.0"/>`` in the ``<ocean>`` node, or a checkbox in the GUI. Disabled by default.
 - Fixed the linear and angular velocity of Featherstone multibody links (``SolidEntity::GetLinearVelocity``/``GetAngularVelocity``): they summed the joint velocities of every link with a lower index instead of following the link's parent chain, so in branched robots the motion of one branch (e.g. a spinning rotor) was added to links on other branches. Hydrodynamic drag computed from these velocities pushed such robots around and made them diverge in water.
 - *Fixed the form (quadratic) drag of each mesh face to scale with the square of the relative fluid velocity; it scaled with its cube.* For speeds below 1 m/s form drag is now larger, above 1 m/s smaller. BlueROV2 surge speed changed by 3–8 %.
 - *Fixed the light of point and spot lights on objects to fall off with the square of the distance; it did not depend on the distance.* Compared to before, objects closer than 1 m are lit more strongly, objects further away less. Images from cameras in scenes with lights change.

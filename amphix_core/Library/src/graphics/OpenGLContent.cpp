@@ -282,12 +282,16 @@ OpenGLContent::OpenGLContent()
         ms.shaders["plain_underwater"] = std::make_unique<GLSLShader>(precompiled);
         ms.shaders["plain_underwater"]->AddUniform("cWater", ParameterType::VEC3);
         ms.shaders["plain_underwater"]->AddUniform("bWater", ParameterType::VEC3);
+        ms.shaders["plain_underwater"]->AddUniform("texCaustics", ParameterType::INT);
+        ms.shaders["plain_underwater"]->AddUniform("causticsIntensity", ParameterType::FLOAT);
         
         precompiled.pop_back();
         precompiled.push_back(oceanWavesFragment);
         ms.shaders["plain_underwater_waves"] = std::make_unique<GLSLShader>(precompiled);
         ms.shaders["plain_underwater_waves"]->AddUniform("cWater", ParameterType::VEC3);
         ms.shaders["plain_underwater_waves"]->AddUniform("bWater", ParameterType::VEC3);
+        ms.shaders["plain_underwater_waves"]->AddUniform("texCaustics", ParameterType::INT);
+        ms.shaders["plain_underwater_waves"]->AddUniform("causticsIntensity", ParameterType::FLOAT);
         ms.shaders["plain_underwater_waves"]->AddUniform("texWaveFFT", ParameterType::INT);
         ms.shaders["plain_underwater_waves"]->AddUniform("gridSizes", ParameterType::VEC4);
         
@@ -325,6 +329,8 @@ OpenGLContent::OpenGLContent()
         ms.shaders["textured_underwater"]->AddUniform("enableNormalTex", ParameterType::BOOLEAN);
         ms.shaders["textured_underwater"]->AddUniform("cWater", ParameterType::VEC3);
         ms.shaders["textured_underwater"]->AddUniform("bWater", ParameterType::VEC3);
+        ms.shaders["textured_underwater"]->AddUniform("texCaustics", ParameterType::INT);
+        ms.shaders["textured_underwater"]->AddUniform("causticsIntensity", ParameterType::FLOAT);
         
         precompiled.pop_back();
         precompiled.push_back(oceanWavesFragment);
@@ -335,6 +341,8 @@ OpenGLContent::OpenGLContent()
         ms.shaders["textured_underwater_waves"]->AddUniform("enableNormalTex", ParameterType::BOOLEAN);
         ms.shaders["textured_underwater_waves"]->AddUniform("cWater", ParameterType::VEC3);
         ms.shaders["textured_underwater_waves"]->AddUniform("bWater", ParameterType::VEC3);
+        ms.shaders["textured_underwater_waves"]->AddUniform("texCaustics", ParameterType::INT);
+        ms.shaders["textured_underwater_waves"]->AddUniform("causticsIntensity", ParameterType::FLOAT);
         ms.shaders["textured_underwater_waves"]->AddUniform("texWaveFFT", ParameterType::INT);
         ms.shaders["textured_underwater_waves"]->AddUniform("gridSizes", ParameterType::VEC4);
 
@@ -363,6 +371,8 @@ OpenGLContent::OpenGLContent()
         ms.shaders["cable_textured_underwater"]->AddUniform("enableNormalTex", ParameterType::BOOLEAN);
         ms.shaders["cable_textured_underwater"]->AddUniform("cWater", ParameterType::VEC3);
         ms.shaders["cable_textured_underwater"]->AddUniform("bWater", ParameterType::VEC3);
+        ms.shaders["cable_textured_underwater"]->AddUniform("texCaustics", ParameterType::INT);
+        ms.shaders["cable_textured_underwater"]->AddUniform("causticsIntensity", ParameterType::FLOAT);
         ms.shaders["cable_textured_underwater"]->AddUniform("cableRadius", ParameterType::FLOAT);
 
         precompiled.pop_back();
@@ -374,6 +384,8 @@ OpenGLContent::OpenGLContent()
         ms.shaders["cable_textured_underwater_waves"]->AddUniform("enableNormalTex", ParameterType::BOOLEAN);
         ms.shaders["cable_textured_underwater_waves"]->AddUniform("cWater", ParameterType::VEC3);
         ms.shaders["cable_textured_underwater_waves"]->AddUniform("bWater", ParameterType::VEC3);
+        ms.shaders["cable_textured_underwater_waves"]->AddUniform("texCaustics", ParameterType::INT);
+        ms.shaders["cable_textured_underwater_waves"]->AddUniform("causticsIntensity", ParameterType::FLOAT);
         ms.shaders["cable_textured_underwater_waves"]->AddUniform("texWaveFFT", ParameterType::INT);
         ms.shaders["cable_textured_underwater_waves"]->AddUniform("gridSizes", ParameterType::VEC4);
         ms.shaders["cable_textured_underwater_waves"]->AddUniform("cableRadius", ParameterType::FLOAT);
@@ -1105,6 +1117,7 @@ void OpenGLContent::UseLook(const Look& look, bool texturable, const glm::mat4& 
     {
         shader->SetUniform("cWater", ocean->GetOpenGlOcean()->GetLightAttenuation());
         shader->SetUniform("bWater", ocean->GetOpenGlOcean()->GetLightScattering());
+        ocean->GetOpenGlOcean()->SetupCaustics(shader);
         if(waves)
         {
             OpenGLState::BindTexture(TEX_POSTPROCESS1, GL_TEXTURE_2D_ARRAY, ocean->GetOpenGlOcean()->GetWaveTexture());
@@ -1231,6 +1244,7 @@ void OpenGLContent::UseCableLook(const Look& look, GLfloat radius)
     {
         shader->SetUniform("cWater", ocean->GetOpenGlOcean()->GetLightAttenuation());
         shader->SetUniform("bWater", ocean->GetOpenGlOcean()->GetLightScattering());
+        ocean->GetOpenGlOcean()->SetupCaustics(shader);
         if(waves)
         {
             OpenGLState::BindTexture(TEX_POSTPROCESS1, GL_TEXTURE_2D_ARRAY, ocean->GetOpenGlOcean()->GetWaveTexture());
