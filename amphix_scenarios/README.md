@@ -46,7 +46,7 @@ All visual meshes come from CAD. Each `data/asr_sdm/cad/<stem>.stp` (Inventor ex
 - 4 segments, 6 body joints and 8 screw rotors, with the URDF's masses, inertias, joint limits, efforts and velocities.
 - The head unit (`head_unit` link, v400 `head_unit.stp`: a sealed cabin with a RealSense D405 and an LED at the front) is fixed to the front face of segment 0 by `screwdrive_segment_0_to_head_unit`, its axis on the body axis and its LED above the camera. Its mass, 0.20 kg, is an estimate (CAD volumes of the cabin and covers at 1.2 g/cm³, plus about 60 g for the D405 and some for the electronics): replace it with the measured value in `asr_sdm.urdf.xacro`. Its collision cylinder (r 0.029 m, 0.0968 m long) also gives it ~0.26 kg of buoyancy.
 - Mass properties in the copied URDF were replaced (2026-12-09): 1.7 kg per segment (body + 2 rotors, split by cylinder volume) and 0.5 kg per joint group (A + cross + B, split 0.105:0.020:0.105), 8.3 kg in total; with the head unit (added 2026-12-19) 8.5 kg. Inertias are those of solid uniform cylinders of each part's size; centres of mass are the original CAD values. `asr_sdm_robo` itself still has the old values.
-- Command the joints with `sensor_msgs/JointState` on `/asr_sdm/servo_setpoints`: `position` for body joints, `velocity` for rotors. Joint names carry the robot prefix, e.g. `asr_sdm/joint_joint_unit_a__joint_unit_cross__0`. Joint states are published on `/asr_sdm/joint_states`; odometry and IMU on `/asr_sdm/odometry` and `/asr_sdm/imu`.
+- Command the joints with `sensor_msgs/JointState` on `/robot/asr_sdm/servo_setpoints`: `position` for body joints, `velocity` for rotors. Joint names carry the robot prefix, e.g. `asr_sdm/joint_joint_unit_a__joint_unit_cross__0`. Joint states are published on `/robot/asr_sdm/joint_states`; odometry and IMU on `/robot/asr_sdm/odometry` and `/robot/asr_sdm/imu`.
 - Each `screw_drive` uses the rotor's actual speed and local flow for water thrust and shaft torque. The blades also generate traction on static surfaces, the same way under water, across the waterline and on dry ground. `screw_drive` switches off the ordinary friction of the rotor's collision cylinder on static bodies and applies blade friction instead, with the friction table's row for the blade material (the scene's `material` argument, Aluminium) and the surface. A scene needs that one row per ground material, and no separate rotor material; without it the engine uses its default of 1.0. Against moving bodies the rotors are still plain cylinders.
 - To drive forward after settling, command positive left and negative right speeds (try +10 and −10 rad/s). Reverse both signs to back up. `SCREW_LEAD` in `tools/asr_sdm_urdf2scn.py` is the travel per turn measured on the CAD blades, not the spacing between adjacent blades. The thrust and the drag of each screw-drive unit are fitted to the tow-tank data in the ASR-SDM paper (see the comments there). The shaft torque, the contact parameters, the added mass and the drag of the joint and head units are not measured. At the default 100 Hz this drag is unstable for a segment thrown at more than about 10 m/s, so do not spawn the robot deep inside the seabed.
 - In water it is stable since a fix to multibody link velocities in `amphix_core` (2026-12-10; before it, moving joints made the robot diverge). It sinks and rests on the seabed (8.5 kg mass, ~3.19 kg displaced seawater with the head unit). `asr_sdm_water.scn` starts it 2.5 m deep, above a seabed at 3 m; `asr_sdm_test.scn` has no ocean.
@@ -102,19 +102,19 @@ Run one command at a time in this terminal. Check the feedback in Terminal 3 bef
 
 ```bash
 # Forward
-ros2 topic pub --once /asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
+ros2 topic pub --once /robot/asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
   "{name: $rotors, velocity: [10, -10, 10, -10, 10, -10, 10, -10]}"
 ```
 
 ```bash
 # Reverse
-ros2 topic pub --once /asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
+ros2 topic pub --once /robot/asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
   "{name: $rotors, velocity: [-10, 10, -10, 10, -10, 10, -10, 10]}"
 ```
 
 ```bash
 # Stop all rotors
-ros2 topic pub --once /asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
+ros2 topic pub --once /robot/asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
   "{name: $rotors, velocity: [0, 0, 0, 0, 0, 0, 0, 0]}"
 ```
 
@@ -123,8 +123,8 @@ To update just one segment, name only its two rotors. This example runs the head
 ```bash
 (
   pair='[asr_sdm/joint_screwdrive_segment_0__screw_rotor_left_0__0, asr_sdm/joint_screwdrive_segment_0__screw_rotor_right_0__0]'
-  trap 'ros2 topic pub --once /asr_sdm/servo_setpoints sensor_msgs/msg/JointState "{name: $pair, velocity: [0, 0]}"' EXIT
-  ros2 topic pub --once /asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
+  trap 'ros2 topic pub --once /robot/asr_sdm/servo_setpoints sensor_msgs/msg/JointState "{name: $pair, velocity: [0, 0]}"' EXIT
+  ros2 topic pub --once /robot/asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
     "{name: $pair, velocity: [10, -10]}" && sleep 5
 )
 ```
@@ -132,7 +132,7 @@ To update just one segment, name only its two rotors. This example runs the head
 Send body angles (rad) in a separate message: the wrapper ignores `velocity` if `position` is nonempty. For example, bend the first body joint (use `0.0` to straighten it):
 
 ```bash
-ros2 topic pub --once /asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
+ros2 topic pub --once /robot/asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
   '{name: [asr_sdm/joint_joint_unit_a__joint_unit_cross__0], position: [0.2]}'
 ```
 
@@ -141,7 +141,7 @@ ros2 topic pub --once /asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
 ```bash
 source /opt/ros/jazzy/setup.bash
 source install/setup.bash
-ros2 topic echo /asr_sdm/joint_states --once
+ros2 topic echo /robot/asr_sdm/joint_states --once
 ```
 
 Repeat the `ros2 topic echo` command after each command in Terminal 2. Match `velocity` and `position` to the corresponding joint in `name` (see [Joints](#joints)). For forward motion, expect each left rotor near +10 rad/s and each right rotor near −10 rad/s. The signs swap in reverse. After stopping, all eight rotor speeds should be near zero.
@@ -150,7 +150,7 @@ Repeat the `ros2 topic echo` command after each command in Terminal 2. Match `ve
 
 Segments are numbered 0–3 from head to tail; segment 0 is fixed to `base_link`, head facing +X. Each segment has a body and two screw rotors (`continuous` joints about the segment's local z axis). Between consecutive segments sits a joint group A → Cross → B: A is fixed to the front segment, A→Cross and Cross→B are two servo-driven `revolute` joints with orthogonal axes (a universal joint), and B is fixed to the rear segment.
 
-`/asr_sdm/joint_states` is a `sensor_msgs/JointState` with all 14 joints. For each one, `position` is the joint angle (rad; accumulated angle for rotors), `velocity` the measured angular velocity (rad/s, not the setpoint) and `effort` the motor torque (N·m). The arrays follow the actuator order in the generated `asr_sdm.scn`:
+`/robot/asr_sdm/joint_states` is a `sensor_msgs/JointState` with all 14 joints. For each one, `position` is the joint angle (rad; accumulated angle for rotors), `velocity` the measured angular velocity (rad/s, not the setpoint) and `effort` the motor torque (N·m). The arrays follow the actuator order in the generated `asr_sdm.scn`:
 
 | Index | Joint (after the `asr_sdm/` prefix) | Meaning | Control |
 |---|---|---|---|
@@ -184,14 +184,14 @@ Match joints by `name`, not by index: the order changes if the generator emits a
 
 | Topic | Type | Content |
 |---|---|---|
-| `/asr_sdm/camera/image_color` | `sensor_msgs/Image`, `rgb8` | 640×480 colour image, 10 Hz, 80° horizontal field of view |
-| `/asr_sdm/camera/camera_info` | `sensor_msgs/CameraInfo` | pinhole without distortion: fx = fy = 381.36, cx = 320, cy = 240 |
-| `/asr_sdm/depth/image_depth` | `sensor_msgs/Image`, `32FC1` | depth along the optical axis (m, not the ray length), same pose and intrinsics as the colour image; 0 where nothing lies within 0.05–10 m |
-| `/asr_sdm/depth/camera_info` | `sensor_msgs/CameraInfo` | same intrinsics |
+| `/robot/asr_sdm/camera/image_color` | `sensor_msgs/Image`, `rgb8` | 640×480 colour image, 10 Hz, 80° horizontal field of view |
+| `/robot/asr_sdm/camera/camera_info` | `sensor_msgs/CameraInfo` | pinhole without distortion: fx = fy = 381.36, cx = 320, cy = 240 |
+| `/robot/asr_sdm/depth/image_depth` | `sensor_msgs/Image`, `32FC1` | depth along the optical axis (m, not the ray length), same pose and intrinsics as the colour image; 0 where nothing lies within 0.05–10 m |
+| `/robot/asr_sdm/depth/camera_info` | `sensor_msgs/CameraInfo` | same intrinsics |
 
-- Compressed variants: the colour image also on `/compressed` (JPEG), `/theora` and `/zstd`, the depth image on `/compressedDepth` (PNG, 32FC1 kept) and `/zstd`. The plugins that cannot encode an image type are not published for it (`amphix_ros_wrapper` sets image_transport's `enable_pub_plugins`), so e.g. `/asr_sdm/depth/image_depth/compressed` does not exist. In `rqt_image_view`, pick the base topic (`/asr_sdm/camera/image_color`), not a `/compressed` entry: with a transport topic saved as its topic, `rqt` aborted at start-up with `invalid allocator`.
+- Compressed variants: the colour image also on `/compressed` (JPEG), `/theora` and `/zstd`, the depth image on `/compressedDepth` (PNG, 32FC1 kept) and `/zstd`. The plugins that cannot encode an image type are not published for it (`amphix_ros_wrapper` sets image_transport's `enable_pub_plugins`), so e.g. `/robot/asr_sdm/depth/image_depth/compressed` does not exist. In `rqt_image_view`, pick the base topic (`/robot/asr_sdm/camera/image_color`), not a `/compressed` entry: with a transport topic saved as its topic, `rqt` aborted at start-up with `invalid allocator`.
 - Both images carry `frame_id` `asr_sdm/camera_optical` (x right, y down, z forward). Its pose in `base_link` is xyz (0.097856, 0.000171, −0.001101), rpy (−1.570796, 0, −1.570796) (URDF convention: fixed axes, R = Rz·Ry·Rx). The `camera_info` messages carry the sensor names (`asr_sdm/camera`, `asr_sdm/depth_camera`) instead; the ROS wrapper sets their frame that way.
-- The camera pose in the world is T_world_base · T_base_cam. T_world_base comes from `/asr_sdm/odometry` (frame `world_ned`, no noise) or from TF `world_ned` → `asr_sdm/base_link`, which the robot now publishes. The camera frame itself is not on TF; publish it with:
+- The camera pose in the world is T_world_base · T_base_cam. T_world_base comes from `/robot/asr_sdm/odometry` (frame `world_ned`, no noise) or from TF `world_ned` → `asr_sdm/base_link`, which the robot now publishes. The camera frame itself is not on TF; publish it with:
 
   ```bash
   ros2 run tf2_ros static_transform_publisher --x 0.097856 --y 0.000171 --z -0.001101 --roll -1.570796327 --yaw -1.570796327 --frame-id asr_sdm/base_link --child-frame-id asr_sdm/camera_optical
