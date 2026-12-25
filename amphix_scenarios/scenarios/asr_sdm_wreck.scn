@@ -9,7 +9,7 @@
      as the reconstruction ground truth (also merged in data/wreck/ground_truth/).
 
      The robot starts off the starboard side, facing the breach about 3 m away; its head
-     camera rig publishes /asr_sdm/camera and /asr_sdm/depth. -->
+     camera rig publishes /robot/asr_sdm/camera and /robot/asr_sdm/depth. -->
 <scenario>
 	<environment>
 		<ned latitude="56.136459" longitude="-2.706819"/>

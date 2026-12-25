@@ -713,8 +713,8 @@ std::unique_ptr<Actuator, ActuatorDeleter> ROS2ScenarioParser::ParseActuator(XML
 // compressedDepth and zstd, and colour cameras raw, compressed, theora and zstd.
 // image_transport reads the plugin list from the parameter "<topic>.enable_pub_plugins", whose name
 // it builds by cutting the length of the node namespace off the front of the resolved topic and
-// turning '/' into '.' (for /asr_sdm/depth/image_depth under /amphix_ros_wrapper:
-// "e_depth.enable_pub_plugins"); declaring it first sets the default, and a value given with
+// turning '/' into '.' (for /robot/asr_sdm/depth/image_depth under /amphix_ros_wrapper:
+// "h.image_depth.enable_pub_plugins"); declaring it first sets the default, and a value given with
 // --ros-args still wins.
 static void SetImageTransports(const std::shared_ptr<rclcpp::Node>& nh, const std::string& topic,
                                const std::vector<std::string>& transports)
