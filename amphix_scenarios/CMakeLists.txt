@@ -94,6 +94,22 @@ add_custom_command(
 )
 add_custom_target(wreck_generated ALL DEPENDS ${WRECK_STAMP})
 
+# Fish model of asr_sdm_fish.scn and asr_sdm_wreck.scn: the mesh and its texture are generated
+# at build time by tools/fish_gen.py into data/fish/; they are not kept in the source tree.
+set(FISH_GEN ${CMAKE_CURRENT_BINARY_DIR}/fish_gen)
+set(FISH_STAMP ${FISH_GEN}/fish.stamp)
+add_custom_command(
+  OUTPUT ${FISH_STAMP}
+  COMMAND ${CMAKE_COMMAND} -E rm -rf ${FISH_GEN}/data
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${FISH_GEN}/data
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/fish_gen.py ${FISH_GEN}/data
+  COMMAND ${CMAKE_COMMAND} -E touch ${FISH_STAMP}
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/fish_gen.py
+  COMMENT "Generating the fish mesh and texture"
+  VERBATIM
+)
+add_custom_target(fish_generated ALL DEPENDS ${FISH_STAMP})
+
 # Generated files left in the source tree by a manual run of the scripts are not installed.
 install(
   DIRECTORY launch scenarios data
@@ -102,9 +118,10 @@ install(
   REGEX "/data/asr_sdm/meshes/.*\\.obj$" EXCLUDE
   REGEX "/data/asr_sdm/cad$" EXCLUDE
   REGEX "/data/wreck$" EXCLUDE
+  REGEX "/data/fish$" EXCLUDE
 )
 install(
-  DIRECTORY ${ASR_SDM_GEN}/data ${ASR_SDM_GEN}/scenarios ${WRECK_GEN}/data
+  DIRECTORY ${ASR_SDM_GEN}/data ${ASR_SDM_GEN}/scenarios ${WRECK_GEN}/data ${FISH_GEN}/data
   DESTINATION share/${PROJECT_NAME}
 )
 

@@ -1,0 +1,67 @@
+<?xml version="1.0"?>
+<!-- asr_sdm on a sandy seabed 5 m deep, with a school of 80 fish around it.
+
+     The fish model (data/fish/) is generated at build time by tools/fish_gen.py. The fish
+     flee from the robot, but they have no collision shapes: the cameras and the image-based
+     sonars see them, the DVL, multibeam, profiler and the acoustic modems do not. -->
+<scenario>
+	<environment>
+		<ned latitude="56.136459" longitude="-2.706819"/>
+		<ocean>
+			<water density="1025.0" jerlov="0.15"/>
+			<waves height="0.0"/>
+			<particles enabled="true"/>
+			<caustics enabled="true"/>
+			<current type="uniform">
+				<velocity xyz="0.0 0.0 0.0"/>
+			</current>
+		</ocean>
+		<atmosphere>
+			<sun azimuth="200.0" elevation="50.0"/>
+		</atmosphere>
+	</environment>
+
+	<materials>
+		<material name="Neutral" density="1000.0" restitution="0.1"/>
+		<material name="Rock" density="3000.0" restitution="0.2"/>
+		<material name="Aluminium" density="2710.0" restitution="0.2"/>
+		<material name="Fish" density="1050.0" restitution="0.3"/>
+		<friction_table>
+			<friction material1="Neutral" material2="Neutral" static="0.5" dynamic="0.2"/>
+			<friction material1="Neutral" material2="Rock" static="0.2" dynamic="0.1"/>
+			<friction material1="Neutral" material2="Aluminium" static="0.1" dynamic="0.02"/>
+			<friction material1="Rock" material2="Rock" static="0.9" dynamic="0.7"/>
+			<friction material1="Rock" material2="Aluminium" static="0.6" dynamic="0.4"/>
+			<friction material1="Aluminium" material2="Aluminium" static="0.8" dynamic="0.5"/>
+		</friction_table>
+	</materials>
+
+	<looks>
+		<look name="sand" gray="1.0" roughness="0.95" texture="SoilBeach0078_1_350.jpg"/>
+		<look name="fish" gray="1.0" roughness="0.35" metalness="0.3" texture="fish/fish.png"/>
+	</looks>
+
+	<static name="Seabed" type="plane">
+		<material name="Rock"/>
+		<look name="sand"/>
+		<world_transform rpy="0.0 0.0 0.0" xyz="0.0 0.0 5.0"/>
+	</static>
+
+	<!-- The region ends 0.3 m above the seabed and 2.7 m below the surface, because the fish
+	     do not see static objects. -->
+	<fish_school name="School" count="80" seed="42">
+		<mesh filename="fish/fish.obj" scale="1.0" size_variation="0.2"/>
+		<material name="Fish"/>
+		<look name="fish"/>
+		<region center="4.0 0.0 3.7" size="8.0 7.0 2.0"/>
+		<motion speed="0.5" avoid_radius="1.0"/>
+	</fish_school>
+
+	<!-- The URDF frame is +Z up; roll by pi so the robot sits upright in the NED world. -->
+	<include file="$(find amphix_scenarios)/scenarios/asr_sdm.scn">
+		<arg name="vehicle_name" value="asr_sdm"/>
+		<arg name="position" value="0.0 0.0 4.5"/>
+		<arg name="orientation" value="3.14159 0.0 0.0"/>
+		<arg name="material" value="Aluminium"/>
+	</include>
+</scenario>

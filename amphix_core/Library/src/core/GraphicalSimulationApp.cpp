@@ -58,6 +58,7 @@ GraphicalSimulationApp::GraphicalSimulationApp(std::string_view title, std::stri
 #endif
     glLoadingContext_ = nullptr;
     glMainContext_ = nullptr;
+    window_ = nullptr;
     trackball_ = nullptr;
     trackballCenter_ = nullptr;
     selectedEntity_ = std::make_pair(nullptr, -1);
@@ -86,6 +87,37 @@ GraphicalSimulationApp::GraphicalSimulationApp(std::string_view title, std::stri
     rSettings_.windowH += rSettings_.windowH % 2;
     windowW_ = rSettings_.windowW;
     windowH_ = rSettings_.windowH;
+}
+
+GraphicalSimulationApp::~GraphicalSimulationApp()
+{
+    if(simulationThread_ != nullptr)
+        StopSimulation();
+
+    if(glMainContext_ == nullptr) //Never initialized
+        return;
+
+    //Release everything that holds OpenGL resources, before the context is gone
+    SDL_GL_MakeCurrent(window_, glMainContext_);
+    trackball_ = nullptr;
+    if(glPipeline_ != nullptr)
+        GetSimulationManager()->DestroyScenario(); //Uses the pipeline
+    glPipeline_.reset();
+    gui_.reset();
+    console_ = std::make_unique<Console>(); //Messages can still be printed
+    OpenGLPrinter::Destroy();
+    GLSLShader::Destroy();
+    glDeleteQueries(2, timeQuery_.data());
+
+    if(joystick_ != nullptr)
+        SDL_JoystickClose(joystick_);
+
+    if(glLoadingContext_ != nullptr)
+        SDL_GL_DeleteContext(glLoadingContext_);
+
+    SDL_GL_DeleteContext(glMainContext_);
+    SDL_DestroyWindow(window_);
+    SDL_Quit();
 }
 
 void GraphicalSimulationApp::ShowHUD()
@@ -1062,17 +1094,13 @@ void GraphicalSimulationApp::StepSimulation()
 void GraphicalSimulationApp::CleanUp()
 {
     SimulationApp::CleanUp();
-    glDeleteQueries(2, timeQuery_.data());
 
-    if(joystick_ != nullptr)
-        SDL_JoystickClose(0);
-    
-    if(glLoadingContext_ != nullptr)
-        SDL_GL_DeleteContext(glLoadingContext_);
-    
-    SDL_GL_DeleteContext(glMainContext_);
-    SDL_DestroyWindow(window_);
-    SDL_Quit();
+    if(simulationThread_ != nullptr)
+        StopSimulation();
+
+    //The scenario and the OpenGL resources are released in the destructor, because
+    //a thread of the user can still be stepping the simulation (see LearningTest)
+    SDL_HideWindow(window_);
 }
 
 int GraphicalSimulationApp::RenderLoadingScreen(void* data)

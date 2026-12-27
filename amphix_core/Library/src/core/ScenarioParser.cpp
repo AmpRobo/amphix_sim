@@ -48,6 +48,7 @@
 #include "entities/forcefields/Jet.h"
 #include "entities/FeatherstoneEntity.h"
 #include "entities/CableEntity.h"
+#include "entities/FishSchool.h"
 #include "sensors/scalar/LinkSensor.h"
 #include "sensors/scalar/JointSensor.h"
 #include "sensors/VisionSensor.h"
@@ -237,6 +238,18 @@ bool ScenarioParser::Parse(std::string filename)
             return false;
         }
         element = element->NextSiblingElement("cable");
+    }
+
+    //Load fish schools (optional)
+    element = root->FirstChildElement("fish_school");
+    while(element != nullptr)
+    {
+        if(!ParseFishSchool(element))
+        {
+            log.Print(MessageType::ERROR, "Fish school not properly defined!");
+            return false;
+        }
+        element = element->NextSiblingElement("fish_school");
     }
 
     //Load glue (optional)
@@ -1813,6 +1826,93 @@ bool ScenarioParser::ParseCable(XMLElement* element)
     
     parseAnchor(element->FirstChildElement("first_end"), std::string(firstAnchorType), amphix::CableEnds::FIRST);
     parseAnchor(element->FirstChildElement("second_end"), std::string(secondAnchorType), amphix::CableEnds::SECOND);
+
+    return true;
+}
+
+bool ScenarioParser::ParseFishSchool(XMLElement* element)
+{
+    //---- Basic ----
+    const char* name = nullptr;
+    if(element->QueryStringAttribute("name", &name) != XML_SUCCESS)
+    {
+        log.Print(MessageType::ERROR, "Name of fish school missing!");
+        return false;
+    }
+    std::string schoolName(name);
+
+    log.Print(MessageType::INFO, "Parsing fish school '%s'.", schoolName.c_str());
+
+    FishSchoolSettings settings;
+    int count = 0;
+    if(element->QueryAttribute("count", &count) != XML_SUCCESS || count <= 0)
+    {
+        log.Print(MessageType::ERROR, "Number of fish in fish school '%s' missing or incorrect!", schoolName.c_str());
+        return false;
+    }
+    settings.count = (size_t)count;
+    element->QueryAttribute("seed", &settings.seed); //Optional
+
+    //---- Model ----
+    XMLElement* item;
+    const char* mesh = nullptr;
+    const char* mat = nullptr;
+    const char* look = nullptr;
+    Scalar scale(1);
+
+    if((item = element->FirstChildElement("mesh")) == nullptr
+        || item->QueryStringAttribute("filename", &mesh) != XML_SUCCESS)
+    {
+        log.Print(MessageType::ERROR, "Mesh of fish school '%s' not properly defined!", schoolName.c_str());
+        return false;
+    }
+    item->QueryAttribute("scale", &scale); //Optional
+    item->QueryAttribute("size_variation", &settings.sizeVariation); //Optional
+
+    if((item = element->FirstChildElement("material")) == nullptr
+        || item->QueryStringAttribute("name", &mat) != XML_SUCCESS)
+    {
+        log.Print(MessageType::ERROR, "Material of fish school '%s' not properly defined!", schoolName.c_str());
+        return false;
+    }
+
+    if((item = element->FirstChildElement("look")) == nullptr
+        || item->QueryStringAttribute("name", &look) != XML_SUCCESS)
+    {
+        log.Print(MessageType::ERROR, "Look of fish school '%s' not properly defined!", schoolName.c_str());
+        return false;
+    }
+
+    //---- Region ----
+    const char* center = nullptr;
+    const char* size = nullptr;
+    if((item = element->FirstChildElement("region")) == nullptr
+        || item->QueryStringAttribute("center", &center) != XML_SUCCESS
+        || item->QueryStringAttribute("size", &size) != XML_SUCCESS
+        || !ParseVector(center, settings.regionCenter)
+        || !ParseVector(size, settings.regionSize)
+        || settings.regionSize.x() <= Scalar(0) || settings.regionSize.y() <= Scalar(0) || settings.regionSize.z() <= Scalar(0))
+    {
+        log.Print(MessageType::ERROR, "Region of fish school '%s' not properly defined!", schoolName.c_str());
+        return false;
+    }
+
+    //---- Motion (optional) ----
+    if((item = element->FirstChildElement("motion")) != nullptr)
+    {
+        item->QueryAttribute("speed", &settings.speed);
+        item->QueryAttribute("separation", &settings.separation);
+        item->QueryAttribute("perception", &settings.perception);
+        item->QueryAttribute("avoid_radius", &settings.avoidRadius);
+        if(settings.speed <= Scalar(0))
+        {
+            log.Print(MessageType::ERROR, "Speed of fish school '%s' has to be positive!", schoolName.c_str());
+            return false;
+        }
+    }
+
+    //---- Add to world ----
+    sm_->AddEntity(std::make_unique<FishSchool>(schoolName, settings, GetFullPath(std::string(mesh)), scale, std::string(mat), std::string(look)));
 
     return true;
 }

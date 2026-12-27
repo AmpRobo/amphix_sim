@@ -7,6 +7,11 @@ The changelog of the library code is presented below. **Breaking changes** were 
 Unreleased
 ==========
 
+- Added fish schools, i.e., groups of fish that swim together and flee from moving bodies: ``<fish_school>`` in the scenario file or the ``FishSchool`` class. See :ref:`fish-schools`.
+- Fixed a segmentation fault at the exit of every graphical simulator. The window is now hidden when the simulation ends, and the scenario and the OpenGL resources are released when the ``GraphicalSimulationApp`` object is destroyed, which has to happen in the thread that ran it.
+- Fixed a crash (or missing water surface, depending on the driver) at the start of simulations with ocean waves, i.e., ``<waves height="..."/>`` above 0: one of the shaders declared a GLSL version that does not support compute shaders.
+- Fixed the images of the thermal camera in simulations with ocean waves, where only a small patch of the water surface was drawn.
+- Fixed the number of indices used to draw meshes, which was 4 times too high and made the GPU read past the end of the index buffer.
 - Added optional caustics, i.e., sunlight focused by ripples of the water surface: ``<caustics enabled="true" intensity="1.0"/>`` in the ``<ocean>`` node, or a checkbox in the GUI. Disabled by default.
 - Fixed the linear and angular velocity of Featherstone multibody links (``SolidEntity::GetLinearVelocity``/``GetAngularVelocity``): they summed the joint velocities of every link with a lower index instead of following the link's parent chain, so in branched robots the motion of one branch (e.g. a spinning rotor) was added to links on other branches. Hydrodynamic drag computed from these velocities pushed such robots around and made them diverge in water.
 - *Fixed the form (quadratic) drag of each mesh face to scale with the square of the relative fluid velocity; it scaled with its cube.* For speeds below 1 m/s form drag is now larger, above 1 m/s smaller. BlueROV2 surge speed changed by 3–8 %.

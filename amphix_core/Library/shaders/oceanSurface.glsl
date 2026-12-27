@@ -23,7 +23,8 @@
     https://github.com/jdupuy/whitecaps
 */
 
-#version 330
+//Also compiled as a compute and tessellation shader, which older versions do not support
+#version 430
 
 uniform sampler2DArray texWaveFFT;
 uniform vec4 gridSizes;

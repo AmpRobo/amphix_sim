@@ -32,7 +32,7 @@
 namespace amphix
 {
     //! An enum specifying the type of entity.
-    enum class EntityType {STATIC, SOLID, ANIMATED, FEATHERSTONE, CABLE, FORCEFIELD};
+    enum class EntityType {STATIC, SOLID, ANIMATED, FEATHERSTONE, CABLE, FORCEFIELD, FISH_SCHOOL};
     
     //! An enum used for collision filtering.
     typedef enum

@@ -167,6 +167,7 @@ void OpenGLLight::Destroy()
     if(spotShadowArrayTex != 0) glDeleteTextures(1, &spotShadowArrayTex);
     if(spotDepthSampler != 0) glDeleteSamplers(1, &spotDepthSampler);
     if(spotShadowSampler != 0) glDeleteSamplers(1, &spotShadowSampler);
+    spotShadowArrayTex = spotDepthSampler = spotShadowSampler = 0; //Called more than once
 }
 
 void OpenGLLight::SetCamera(OpenGLCamera* view)

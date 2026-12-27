@@ -426,7 +426,8 @@ bool GLSLShader::Init()
 void GLSLShader::Destroy()
 {
     if(saqVertexShader != 0)
-        glDeleteProgram(saqVertexShader);
+        glDeleteShader(saqVertexShader);
+    saqVertexShader = 0;
 }
 
 void GLSLShader::Silent()

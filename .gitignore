@@ -93,3 +93,6 @@ __pycache__/
 
 # Wreck site of asr_sdm_wreck.scn, generated at build time by tools/wreck_gen.py
 amphix_scenarios/data/wreck/
+
+# Fish model of asr_sdm_fish.scn and asr_sdm_wreck.scn, generated at build time by tools/fish_gen.py
+amphix_scenarios/data/fish/

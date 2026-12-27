@@ -69,6 +69,7 @@ ros2 launch amphix_scenarios scenario.launch.py scenario:=bluerov2_tank.scn
 | `bluerov2_turbine.scn` | BlueROV2 next to a wind turbine |
 | `bluesim.scn` | BlueROV2 and BlueBoat together |
 | `blueboat_sea.scn` | Sonobot surface vehicle at sea |
+| `asr_sdm_fish.scn` | asr_sdm on a sandy seabed with a school of fish |
 
 Launch arguments (all optional):
 

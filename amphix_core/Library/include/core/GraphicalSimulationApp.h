@@ -54,7 +54,7 @@ namespace amphix
         GraphicalSimulationApp(std::string_view title, std::string_view dataDirPath, RenderSettings s, HelperSettings h, std::unique_ptr<SimulationManager> sim);
 
         //! A destructor.
-        virtual ~GraphicalSimulationApp() = default;
+        virtual ~GraphicalSimulationApp();
 
         //! A method that starts the simulation on demand.
         void StartSimulation() override;

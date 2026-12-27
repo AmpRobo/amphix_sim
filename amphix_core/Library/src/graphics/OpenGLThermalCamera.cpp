@@ -137,6 +137,10 @@ void OpenGLThermalCamera::UpdateTransform()
     up_ = tempUp_;
     SetupCamera();
 
+    viewUBOData_.VP = GetProjectionMatrix() * GetViewMatrix();
+    viewUBOData_.eye = GetEyePosition();
+    ExtractFrustumFromVP(viewUBOData_.frustum, viewUBOData_.VP);
+
     //Inform camera to run callback
     if(newData_)
     {

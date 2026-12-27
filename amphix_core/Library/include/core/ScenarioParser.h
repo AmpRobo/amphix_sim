@@ -175,6 +175,13 @@ namespace amphix
          */
         virtual bool ParseCable(XMLElement* element);
 
+        //! A method used to parse a fish school description.
+        /*!
+         \param element a pointer to the XML node
+         \return success
+         */
+        virtual bool ParseFishSchool(XMLElement* element);
+
         //! A method used to parse a dynamic object description.
         /*!
          \param element a pointer to the XML node

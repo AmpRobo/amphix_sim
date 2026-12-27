@@ -54,6 +54,7 @@
 #include "utils/RayTest.hpp"
 #include "entities/Entity.h"
 #include "entities/CableEntity.h"
+#include "entities/FishSchool.h"
 #include "entities/FeatherstoneEntity.h"
 #include "entities/solids/Compound.h"
 #include "entities/StaticEntity.h"
@@ -755,6 +756,8 @@ void SimulationManager::SetSolidDisplayMode(DisplayMode m)
             static_cast<FeatherstoneEntity*>(entities_[i].get())->SetDisplayMode(sdm_);
         else if(entities_[i]->GetType() == EntityType::CABLE)
             static_cast<CableEntity*>(entities_[i].get())->SetDisplayMode(sdm_);
+        else if(entities_[i]->GetType() == EntityType::FISH_SCHOOL)
+            static_cast<FishSchool*>(entities_[i].get())->SetDisplayMode(sdm_);
     }
 
     for(size_t i=0; i<actuators_.size(); ++i)
@@ -1673,6 +1676,11 @@ void SimulationManager::SimulationPostTickCallback(btDynamicsWorld *world, Scala
         {
             AnimatedEntity* anim = static_cast<AnimatedEntity*>(ent);
             anim->Update(timeStep);
+        }
+        else if(ent->GetType() == EntityType::FISH_SCHOOL)
+        {
+            FishSchool* school = static_cast<FishSchool*>(ent);
+            school->Update(simManager, timeStep);
         }
     }
 
