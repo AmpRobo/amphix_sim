@@ -58,8 +58,11 @@
 #include "amphix_ros_wrapper/msg/debug_physics.hpp"
 #include "amphix_ros_wrapper/srv/sonar_settings.hpp"
 #include "amphix_ros_wrapper/srv/sonar_settings2.hpp"
+#include "amphix_control_msgs/msg/actuator_cmd.hpp"
 #include "image_transport/image_transport.hpp"
 #include <algorithm>
+#include <cmath>
+#include <map>
 #include "amphix_ros_wrapper/msg/event.hpp"
 #include "amphix_ros_wrapper/msg/event_array.hpp"
 
@@ -97,6 +100,45 @@ using namespace std::placeholders;
 
 namespace amphix
 {
+
+namespace
+{
+
+//Joints of one unit of the robot, in the order of amphix_control_msgs/UnitCmd
+struct CommandedUnit
+{
+    std::vector<std::string> screws;
+    std::vector<std::pair<std::string, Scalar>> joints; //Name and sign of the joint relative to the command
+};
+
+//An empty array is no command: these joints keep the last one
+void ApplyActuatorCmd(const amphix_control_msgs::msg::ActuatorCmd& msg, const std::map<unsigned int, CommandedUnit>& units,
+                      ROS2Robot* robot, rclcpp::Node& nh)
+{
+    auto finite = [](double value) { return std::isfinite(value); };
+    for(const auto& cmd : msg.units_cmd)
+    {
+        const auto unit = units.find(cmd.unit_id);
+        const auto& screws = cmd.screw_velocities;
+        const auto& joints = cmd.joint_positions;
+        if(unit == units.end()
+           || (!screws.empty() && screws.size() != unit->second.screws.size())
+           || (!joints.empty() && joints.size() != unit->second.joints.size())
+           || !std::all_of(screws.begin(), screws.end(), finite)
+           || !std::all_of(joints.begin(), joints.end(), finite))
+        {
+            RCLCPP_WARN_STREAM_THROTTLE(nh.get_logger(), *nh.get_clock(), 1000, "Ignoring the command to unit " << (int)cmd.unit_id
+                << ": the robot has no such unit, or not " << screws.size() << " screws and " << joints.size() << " joints there, or a value is not finite");
+            continue;
+        }
+        for(size_t i=0; i<screws.size(); ++i)
+            robot->servoSetpoints_[unit->second.screws[i]] = std::make_pair(ServoControlMode::VELOCITY, (Scalar)screws[i]);
+        for(size_t i=0; i<joints.size(); ++i)
+            robot->servoSetpoints_[unit->second.joints[i].first] = std::make_pair(ServoControlMode::POSITION, unit->second.joints[i].second * (Scalar)joints[i]);
+    }
+}
+
+}
 
 ROS2ScenarioParser::ROS2ScenarioParser(ROS2SimulationManager* sm, const std::shared_ptr<rclcpp::Node>& nh) : ScenarioParser(sm), nh_(nh)
 {   
@@ -365,6 +407,48 @@ bool ROS2ScenarioParser::ParseRobot(XMLElement* element)
                     ros2Robot->servoSetpoints_[(static_cast<Servo*>(jointAct))->GetJointName()] = std::pair(ServoControlMode::VELOCITY, Scalar(0));
             }
         }
+    }
+
+    //Commands to the units of the asr_sdm robot (amphix_control_msgs/ActuatorCmd), as the real robot takes them:
+    //<ros_actuator_cmd_subscriber topic="...">
+    //    <unit id="0"> <screw name="left"/> <screw name="right"/> <joint name="yaw" sign="-1"/> <joint name="pitch" sign="-1"/> </unit>
+    //</ros_actuator_cmd_subscriber>
+    const char* topicCmd = nullptr;
+    if(nServos > 0 && (item = element->FirstChildElement("ros_actuator_cmd_subscriber")) != nullptr
+       && item->QueryStringAttribute("topic", &topicCmd) == XML_SUCCESS)
+    {
+        std::map<unsigned int, CommandedUnit> units;
+        for(XMLElement* unit = item->FirstChildElement("unit"); unit != nullptr; unit = unit->NextSiblingElement("unit"))
+        {
+            unsigned int id;
+            if(unit->QueryAttribute("id", &id) != XML_SUCCESS)
+                continue;
+            const char* name = nullptr;
+            for(XMLElement* screw = unit->FirstChildElement("screw"); screw != nullptr; screw = screw->NextSiblingElement("screw"))
+                if(screw->QueryStringAttribute("name", &name) == XML_SUCCESS)
+                    units[id].screws.push_back(robot->GetName() + "/" + std::string(name));
+            for(XMLElement* joint = unit->FirstChildElement("joint"); joint != nullptr; joint = joint->NextSiblingElement("joint"))
+            {
+                Scalar sign(1);
+                joint->QueryAttribute("sign", &sign);
+                if(joint->QueryStringAttribute("name", &name) == XML_SUCCESS)
+                    units[id].joints.push_back(std::make_pair(robot->GetName() + "/" + std::string(name), sign));
+            }
+        }
+        //Generate setpoint placeholders, so that the joints hold still before the first command
+        for(const auto& unit : units)
+        {
+            for(const std::string& screw : unit.second.screws)
+                ros2Robot->servoSetpoints_[screw] = std::make_pair(ServoControlMode::VELOCITY, Scalar(0));
+            for(const auto& joint : unit.second.joints)
+                ros2Robot->servoSetpoints_[joint.first] = std::make_pair(ServoControlMode::VELOCITY, Scalar(0));
+        }
+        RCLCPP_INFO_STREAM(nh_->get_logger(), "Creating actuator command subscriber for " << units.size() << " units " << std::string(topicCmd));
+        ROS2Robot* commanded = ros2Robot.get();
+        rclcpp::Node* node = nh_.get();
+        std::function<void(const amphix_control_msgs::msg::ActuatorCmd::SharedPtr msg)> callbackFunc =
+                    [units, commanded, node](const amphix_control_msgs::msg::ActuatorCmd::SharedPtr msg) { ApplyActuatorCmd(*msg, units, commanded, *node); };
+        subs[robot->GetName() + "/actuator_cmd"] = nh_->create_subscription<amphix_control_msgs::msg::ActuatorCmd>(std::string(topicCmd), 10, callbackFunc);
     }
 
     //Parse all defined joint groups, single joint subscribers and ros control interfaces

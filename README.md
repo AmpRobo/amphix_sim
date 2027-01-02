@@ -11,6 +11,7 @@ AmphiX is based on [Stonefish](https://github.com/patrykcieslak/stonefish) and [
 | [`amphix_core/`](amphix_core) | The simulation library (C++, CMake package `AmphixCore`, ROS 2 package `amphix_core`). Includes example simulators in `Tests/`. |
 | [`amphix_ros_wrapper/`](amphix_ros_wrapper) | ROS 2 package with the standard simulator nodes, XML scenario parser extensions, messages and services. |
 | [`amphix_scenarios/`](amphix_scenarios) | ROS 2 package with example scenarios (BlueROV2, BlueBoat, Sonobot, wind farm) and their meshes. |
+| [`amphix_control_msgs/`](amphix_control_msgs) | Messages of the asr_sdm robot, a copy of the package in `amphix_robo`. |
 | [`docs/`](docs) | Sphinx documentation for both packages. |
 | [`setup-dev-env.sh`](setup-dev-env.sh) | Installs all system dependencies. |
 

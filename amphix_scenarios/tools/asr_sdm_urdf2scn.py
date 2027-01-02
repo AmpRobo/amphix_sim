@@ -387,7 +387,7 @@ for name, lim in servo_joints:
       f'\t\t\t<controller position_gain="1.0" velocity_gain="0.5" max_torque="{lim.get("effort")}" max_velocity="{lim.get("velocity")}"/>\n'
       f'\t\t\t<initial position="0.0"/>\n'
       f'\t\t</actuator>\n')
-w('\t\t<!-- Screw rotors, velocity-controlled (send JointState.velocity). -->\n')
+w('\t\t<!-- Screw rotors, velocity-controlled. -->\n')
 for name, lim, _ in rotor_joints:
     w(f'\t\t<actuator name="servo_{name}" type="servo">\n'
       f'\t\t\t<joint name="{name}"/>\n'
@@ -455,7 +455,24 @@ w(f'\t\t<!-- Head camera rig: RGB camera, a depth camera with the same pose and 
   f'\t\t\t<origin {light_origin}/>\n'
   f'\t\t</light>\n\n')
 w('\t\t<world_transform xyz="$(arg position)" rpy="$(arg orientation)"/>\n\n')
-w('\t\t<ros_subscriber servos="/robot/$(arg vehicle_name)/servo_setpoints"/>\n')
+# Commands as the real robot takes them: amphix_control_msgs/ActuatorCmd, units from head to
+# tail, each with its left and right screw and the yaw and pitch joint behind it. ActuatorCmd turns
+# the joints the other way than the URDF (joint_signs of asr_sdm_control_manager in amphix_robo).
+CMD_JOINT_SIGN = -1
+num_units = len(servo_joints) // 2 + 1
+if len(servo_joints) % 2 or len(rotor_joints) != 2 * num_units:
+    sys.exit(f'{len(servo_joints)} body joints and {len(rotor_joints)} rotors do not make a chain of units')
+w('\t\t<ros_actuator_cmd_subscriber topic="/robot/$(arg vehicle_name)/actuator_cmd">\n')
+for unit in range(num_units):
+    w(f'\t\t\t<unit id="{unit}">\n')
+    for side, (name, _, rotor) in zip(('left', 'right'), rotor_joints[2 * unit:2 * unit + 2]):
+        if not rotor.startswith(f'screw_rotor_{side}_'):
+            sys.exit(f'{rotor} should be the {side} rotor of unit {unit}')
+        w(f'\t\t\t\t<screw name="{name}"/>\n')
+    for name, _ in servo_joints[2 * unit:2 * unit + 2]:
+        w(f'\t\t\t\t<joint name="{name}" sign="{CMD_JOINT_SIGN}"/>\n')
+    w('\t\t\t</unit>\n')
+w('\t\t</ros_actuator_cmd_subscriber>\n')
 w('\t\t<ros_publisher servos="/robot/$(arg vehicle_name)/joint_states"/>\n')
 w('\t\t<!-- TF world_ned -> $(arg vehicle_name)/base_link, for the camera pose. -->\n')
 w('\t\t<ros_base_link_transform publish="true"/>\n')
