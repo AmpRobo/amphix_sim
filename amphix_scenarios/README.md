@@ -46,7 +46,7 @@ All visual meshes come from CAD. Each `data/asr_sdm/cad/<stem>.stp` (Inventor ex
 - 4 segments, 6 body joints and 8 screw rotors, with the URDF's masses, inertias, joint limits, efforts and velocities.
 - The head unit (`head_unit` link, v400 `head_unit.stp`: a sealed cabin with a RealSense D405 and an LED at the front) is fixed to the front face of segment 0 by `screwdrive_segment_0_to_head_unit`, its axis on the body axis and its LED above the camera. Its mass, 0.20 kg, is an estimate (CAD volumes of the cabin and covers at 1.2 g/cm³, plus about 60 g for the D405 and some for the electronics): replace it with the measured value in `asr_sdm.urdf.xacro`. Its collision cylinder (r 0.029 m, 0.0968 m long) also gives it ~0.26 kg of buoyancy.
 - Mass properties in the copied URDF were replaced (2026-12-09): 1.7 kg per segment (body + 2 rotors, split by cylinder volume) and 0.5 kg per joint group (A + cross + B, split 0.105:0.020:0.105), 8.3 kg in total; with the head unit (added 2026-12-19) 8.5 kg. Inertias are those of solid uniform cylinders of each part's size; centres of mass are the original CAD values. `asr_sdm_robo` itself still has the old values.
-- Command the joints with `sensor_msgs/JointState` on `/robot/asr_sdm/servo_setpoints`: `position` for body joints, `velocity` for rotors. Joint names carry the robot prefix, e.g. `asr_sdm/joint_joint_unit_a__joint_unit_cross__0`. Joint states are published on `/robot/asr_sdm/joint_states`; odometry and IMU on `/robot/asr_sdm/odometry` and `/robot/asr_sdm/imu`.
+- Command the robot with `amphix_control_msgs/ActuatorCmd` on `/robot/asr_sdm/actuator_cmd`, the topic and message of the real robot (see [Commands](#commands)). The names of the joint states carry the robot prefix, e.g. `asr_sdm/joint_joint_unit_a__joint_unit_cross__0`. Joint states are published on `/robot/asr_sdm/joint_states`; odometry and IMU on `/robot/asr_sdm/odometry` and `/robot/asr_sdm/imu`.
 - Each `screw_drive` uses the rotor's actual speed and local flow for water thrust and shaft torque. The blades also generate traction on static surfaces, the same way under water, across the waterline and on dry ground. `screw_drive` switches off the ordinary friction of the rotor's collision cylinder on static bodies and applies blade friction instead, with the friction table's row for the blade material (the scene's `material` argument, Aluminium) and the surface. A scene needs that one row per ground material, and no separate rotor material; without it the engine uses its default of 1.0. Against moving bodies the rotors are still plain cylinders.
 - To drive forward after settling, command positive left and negative right speeds (try +10 and −10 rad/s). Reverse both signs to back up. `SCREW_LEAD` in `tools/asr_sdm_urdf2scn.py` is the travel per turn measured on the CAD blades, not the spacing between adjacent blades. The thrust and the drag of each screw-drive unit are fitted to the tow-tank data in the ASR-SDM paper (see the comments there). The shaft torque, the contact parameters, the added mass and the drag of the joint and head units are not measured. At the default 100 Hz this drag is unstable for a segment thrown at more than about 10 m/s, so do not spawn the robot deep inside the seabed.
 - In water it is stable since a fix to multibody link velocities in `amphix_core` (2026-12-10; before it, moving joints made the robot diverge). It sinks and rests on the seabed (8.5 kg mass, ~3.19 kg displaced seawater with the head unit). `asr_sdm_water.scn` starts it 2.5 m deep, above a seabed at 3 m; `asr_sdm_test.scn` has no ocean.
@@ -65,6 +65,29 @@ ros2 launch amphix_scenarios scenario.launch.py scenario:=asr_sdm_water.scn
 ros2 launch amphix_scenarios scenario.launch.py scenario:=asr_sdm_wreck.scn
 ```
 
+### Commands
+
+The simulated robot takes the same commands as `asr_sdm_hardware` in [`amphix_robo`](https://github.com/AmpRobo/amphix_robo): `amphix_control_msgs/ActuatorCmd` on `/robot/asr_sdm/actuator_cmd`. It has one `UnitCmd` per unit, `unit_id` 0 (head) to 3 (tail):
+
+| Field | Content |
+|---|---|
+| `screw_velocities` | left, right rotor [rad/s] |
+| `joint_positions` | yaw, pitch of the joint behind the unit [rad]; empty for the tail |
+
+- An empty array is no command, and so is a unit that is left out. **The simulator holds the last command after the publisher exits.** Send zeros to stop the rotors.
+- Positive yaw turns the unit in front of the joint to the left, positive pitch turns it down. The URDF joints turn the other way, so `/robot/asr_sdm/joint_states` shows the negative of the command.
+- **The real robot listens on the same topic.** Use another `ROS_DOMAIN_ID` than the robot, or it moves along with the simulation.
+
+The message is in [`amphix_control_msgs`](../amphix_control_msgs), a copy of the package in `amphix_robo`. Keep the two the same.
+
+To drive with the gamepad, start the simulator and then, in another terminal with the `amphix_robo` workspace sourced:
+
+```bash
+ros2 launch asr_sdm_teleop asr_sdm_actuator_teleop.launch.py
+```
+
+Or let the controller drive, with `publish_control_cmd: true` in `asr_sdm_control_manager.yaml`. Only one node may publish on the topic.
+
 ### Test the screw drive
 
 After building the workspace, open three terminals at the workspace root.
@@ -79,61 +102,48 @@ ros2 launch amphix_scenarios scenario.launch.py scenario:=asr_sdm_wreck.scn
 
 Leave the simulator running and wait for the robot to settle on the seabed.
 
-#### Terminal 2 — Send joint commands
-
-Set the rotor names once in this terminal, left then right from head to tail:
+#### Terminal 2 — Send commands
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 source install/setup.bash
-rotors='[
-  asr_sdm/joint_screwdrive_segment_0__screw_rotor_left_0__0,
-  asr_sdm/joint_screwdrive_segment_0__screw_rotor_right_0__0,
-  asr_sdm/joint_screwdrive_segment_0__screw_rotor_left_0__1,
-  asr_sdm/joint_screwdrive_segment_0__screw_rotor_right_0__1,
-  asr_sdm/joint_screwdrive_segment_0__screw_rotor_left_0__2,
-  asr_sdm/joint_screwdrive_segment_0__screw_rotor_right_0__2,
-  asr_sdm/joint_screwdrive_segment_0__screw_rotor_left_0__3,
-  asr_sdm/joint_screwdrive_segment_0__screw_rotor_right_0__3
-]'
 ```
 
-Run one command at a time in this terminal. Check the feedback in Terminal 3 before sending the next command. Each `velocity` (rad/s) applies to the corresponding entry in `name`. **The simulator holds the last command for each joint after the publisher exits.** Send zeros to stop.
+Run one command at a time in this terminal. Check the feedback in Terminal 3 before sending the next command.
 
 ```bash
 # Forward
-ros2 topic pub --once /robot/asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
-  "{name: $rotors, velocity: [10, -10, 10, -10, 10, -10, 10, -10]}"
+ros2 topic pub --once /robot/asr_sdm/actuator_cmd amphix_control_msgs/msg/ActuatorCmd \
+  "{units_cmd: [{unit_id: 0, screw_velocities: [10, -10]}, {unit_id: 1, screw_velocities: [10, -10]}, {unit_id: 2, screw_velocities: [10, -10]}, {unit_id: 3, screw_velocities: [10, -10]}]}"
 ```
 
 ```bash
 # Reverse
-ros2 topic pub --once /robot/asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
-  "{name: $rotors, velocity: [-10, 10, -10, 10, -10, 10, -10, 10]}"
+ros2 topic pub --once /robot/asr_sdm/actuator_cmd amphix_control_msgs/msg/ActuatorCmd \
+  "{units_cmd: [{unit_id: 0, screw_velocities: [-10, 10]}, {unit_id: 1, screw_velocities: [-10, 10]}, {unit_id: 2, screw_velocities: [-10, 10]}, {unit_id: 3, screw_velocities: [-10, 10]}]}"
 ```
 
 ```bash
 # Stop all rotors
-ros2 topic pub --once /robot/asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
-  "{name: $rotors, velocity: [0, 0, 0, 0, 0, 0, 0, 0]}"
+ros2 topic pub --once /robot/asr_sdm/actuator_cmd amphix_control_msgs/msg/ActuatorCmd \
+  "{units_cmd: [{unit_id: 0, screw_velocities: [0, 0]}, {unit_id: 1, screw_velocities: [0, 0]}, {unit_id: 2, screw_velocities: [0, 0]}, {unit_id: 3, screw_velocities: [0, 0]}]}"
 ```
 
-To update just one segment, name only its two rotors. This example runs the head pair for about 5 seconds and sends a stop command on exit, including Ctrl+C. Other segments keep their previous commands.
+To update just one unit, send only that one. This example runs the head pair for about 5 seconds and sends a stop command on exit, including Ctrl+C. The other units keep their previous commands.
 
 ```bash
 (
-  pair='[asr_sdm/joint_screwdrive_segment_0__screw_rotor_left_0__0, asr_sdm/joint_screwdrive_segment_0__screw_rotor_right_0__0]'
-  trap 'ros2 topic pub --once /robot/asr_sdm/servo_setpoints sensor_msgs/msg/JointState "{name: $pair, velocity: [0, 0]}"' EXIT
-  ros2 topic pub --once /robot/asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
-    "{name: $pair, velocity: [10, -10]}" && sleep 5
+  trap 'ros2 topic pub --once /robot/asr_sdm/actuator_cmd amphix_control_msgs/msg/ActuatorCmd "{units_cmd: [{unit_id: 0, screw_velocities: [0, 0]}]}"' EXIT
+  ros2 topic pub --once /robot/asr_sdm/actuator_cmd amphix_control_msgs/msg/ActuatorCmd \
+    "{units_cmd: [{unit_id: 0, screw_velocities: [10, -10]}]}" && sleep 5
 )
 ```
 
-Send body angles (rad) in a separate message: the wrapper ignores `velocity` if `position` is nonempty. For example, bend the first body joint (use `0.0` to straighten it):
+Bend the first joint, 0.2 rad in yaw (use `[0.0, 0.0]` to straighten it). The rotors keep their speed:
 
 ```bash
-ros2 topic pub --once /robot/asr_sdm/servo_setpoints sensor_msgs/msg/JointState \
-  '{name: [asr_sdm/joint_joint_unit_a__joint_unit_cross__0], position: [0.2]}'
+ros2 topic pub --once /robot/asr_sdm/actuator_cmd amphix_control_msgs/msg/ActuatorCmd \
+  "{units_cmd: [{unit_id: 0, joint_positions: [0.2, 0.0]}]}"
 ```
 
 #### Terminal 3 — Check joint feedback
@@ -176,7 +186,7 @@ The trailing `__N` is the segment (or joint group) index; the `segment_0`/`_0` i
 | Body servos (0–5), XM430-W350 | ±1 rad, 4 N·m, 4.82 rad/s |
 | Screw rotors (6–13) | 20.94 rad/s (200 rpm), 0.1 N·m — placeholder values, no motor model yet |
 
-Match joints by `name`, not by index: the order changes if the generator emits actuators in a different order. Which servo of a group is pitch and which is yaw depends on the `origin rpy` of the two revolute joints in the URDF and is not stated here.
+Match joints by `name`, not by index: the order changes if the generator emits actuators in a different order. Servo 1 (A→Cross) is the yaw and servo 2 (Cross→B) the pitch of `joint_positions`.
 
 ### Head camera
 

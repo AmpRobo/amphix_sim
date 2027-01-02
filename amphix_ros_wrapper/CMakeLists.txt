@@ -29,6 +29,7 @@ find_package(pcl_conversions REQUIRED)
 find_package(image_transport REQUIRED)
 find_package(tf2 REQUIRED)
 find_package(tf2_ros REQUIRED)
+find_package(amphix_control_msgs REQUIRED)
 find_package(AmphixCore REQUIRED 1.6.0)
 
 # messages
@@ -79,6 +80,7 @@ ament_target_dependencies(amphix_ros_wrapper_interface PUBLIC
  image_transport
  tf2
  tf2_ros
+ amphix_control_msgs
 )
 ament_export_targets(amphix_ros_wrapper_interface_export HAS_LIBRARY_TARGET)
 ament_export_libraries(amphix_ros_wrapper_interface)
@@ -95,6 +97,7 @@ ament_export_dependencies(
   image_transport
   tf2
   tf2_ros
+  amphix_control_msgs
   AmphixCore
   PCL
 )
